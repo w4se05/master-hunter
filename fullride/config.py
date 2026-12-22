@@ -38,7 +38,7 @@ DRY_ROUNDS_TO_STOP = 2
 MODES = {
     "quick": {"label": "Quick", "angles": [1, 3, 4, 6], "queries": 12, "rounds": 1, "leads": 14,
               "catalogue_pages": 12, "cost_usd": 1.5, "minutes": 20},
-    "deep": {"label": "Deep", "angles": [1, 2, 3, 4, 5, 6, 7], "queries": 150, "rounds": 8, "leads": 110,
+    "deep": {"label": "Deep", "angles": [1, 2, 3, 4, 5, 6, 7], "queries": 150, "rounds": 8, "leads": 150,
              "catalogue_pages": 60, "cost_usd": 10.0, "minutes": 150},
 }
 

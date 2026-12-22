@@ -179,6 +179,11 @@ async function resultsScreen(id) {
     h("p", {}, "These pages could not be read, so nothing is claimed about them. Open them yourself."),
     h("ul", { class: "plain" }, unread.map((r) => h("li", {}, h("a", { href: `#/lead/${r.id}` }, r.name), ". ", r.error, " ",
       r.url && link(r.url, "Open page")))));
+  const waiting = results.filter((r) => !r.verdict && !r.error);
+  if (waiting.length) parts.push(h("h2", {}, "Found but not read"),
+    h("p", {}, "The search came across these and did not read them, because of its limits or because it stopped. Nothing is claimed about them."),
+    h("details", {}, h("summary", {}, `Show ${plural(waiting.length, "name")}`), h("ul", { class: "plain" }, waiting.map((r) =>
+      h("li", {}, h("a", { href: `#/lead/${r.id}` }, r.name), r.country && `. ${r.country}`)))));
   if (previous) parts.push(h("h2", {}, "Since the last search"), h("p", {}, `Compared with ${moment(previous.started)}: `,
     `${read.filter((r) => r.change === "New").length} new, ${read.filter((r) => r.change?.startsWith("Changed")).length} changed, `,
     `${gone.length} not found this time.`), gone.length > 0 && h("details", {}, h("summary", {}, "Not found this time"),
