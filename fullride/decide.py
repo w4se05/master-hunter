@@ -403,10 +403,10 @@ def _living(facts: Facts, cost: dict | None, conflicts: list) -> Rule:
     if state == "conflict":
         conflicts.append({"label": label, "evidence": evidence})
         return Rule("living", label, UNKNOWN, "The pages disagree. Both quotes are shown.", evidence)
-    if value in ("none", "partial") and state == "ok":
+    amount, stipend = facts.pick("living_amount"), monthly(facts)
+    if state == "ok" and (value == "none" or value == "partial" and not stipend):  # a known amount says more than the word
         return Rule("living", label, FAIL, "There is no money to live on." if value == "none"
                     else "The money is only a contribution to living costs.", evidence)
-    amount, stipend = facts.pick("living_amount"), monthly(facts)
     evidence = evidence + amount[1]
     if amount[2] == "conflict":
         conflicts.append({"label": "Amount of money", "evidence": amount[1]})

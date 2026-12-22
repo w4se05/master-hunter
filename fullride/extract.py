@@ -225,6 +225,8 @@ rule this student out. Set holds = false if the first reading misunderstood them
 - the condition belongs to one track, university, option or degree level, and the student can choose another
 - the words state a normal or maximum length that is long enough for a whole master's degree
 - the condition is optional, or only applies to some applicants
+Money is strict. The student needs all tuition and enough to live on, for the whole degree. If the best this scheme offers is
+a fee waiver, a discount, one year, or a contribution that the page itself says is not enough, the finding holds.
 
 Findings:
 {chr(10).join(findings)}

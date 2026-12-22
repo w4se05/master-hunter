@@ -229,6 +229,9 @@ def test_small_stipend_fails_against_official_living_cost():
     cost = {"monthly": 900.0, "currency": "EUR", "quote": "about 900 EUR", "url": "https://gov.example"}
     assert run(money, cost=cost)["verdict"] == "No"
     assert run(without("living") + [claim("living_amount", "1000 EUR month")], cost=cost)["verdict"] == "Match"
+    word = without("living") + [claim("living", "partial")]  # "a contribution towards living costs"
+    assert status(run(word, cost=cost), "living") == "fail"
+    assert status(run(word + [claim("living_amount", "1000 EUR month")], cost=cost), "living") == "pass"
     assert run(without("living") + [claim("living_amount", "1000 EUR month")])["verdict"] == "Check"
 
 

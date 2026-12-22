@@ -271,11 +271,11 @@ def site_of(url: str) -> str:
 # ---------- links worth following ----------
 
 TOPICS = {  # what a result needs answered, and the words sites use in links about it
-    "who": r"eligib|who can|requirement|criteria|condition|rules|regulation|qualif|experience|candidate profile",
+    "who": r"eligib|who can|requirement|criteria|condition|rules|regulation|qualif|(work|professional) experience|candidate profile",
     "money": r"cover|benefit|scholarship|funding|financ|stipend|tuition|\bfees?\b|value|allowance",
     "dates": r"deadline|\bdates?\b|calendar|timeline|when to|schedule|\bcall\b|open now",
     "how": r"how to apply|application|admission|guideline|faq|questions|\bapply\b"}
-USELESS = re.compile(r"log ?in|sign ?in|register|subscri|news|press|alumni|bachelor|undergrad|ph ?d\b|doctora|postdoc|"
+USELESS = re.compile(r"log ?in|sign ?in|register|subscri|news|press|webinar|visiting|alumni|bachelor|undergrad|ph ?d\b|doctora|postdoc|"
                      r"privacy|cookie|contact|share|facebook|twitter|linkedin|whatsapp|skip to|sitemap|"
                      r"\.(jpg|png|zip|docx?|xlsx?|mp4)$", re.I)
 
@@ -303,6 +303,7 @@ def best_link(pages: list[Page], tried: set[str], names: frozenset[str] = frozen
     covered = {topic for page in pages for topic, words in TOPICS.items()
                if re.search(words, link_words(Link(page.url, page.title)))}
     home = [part for part in urlsplit(first.url).path.split("/") if part]
+    names = {name for name in names if name not in urlsplit(first.url).netloc}  # on its own site every link has the name
     for link in (link for page in pages for link in page.links):
         words = link_words(link)
         if site_of(link.url) != site_of(first.url) or same_page(link.url) in tried or USELESS.search(words):
@@ -317,7 +318,8 @@ def best_link(pages: list[Page], tried: set[str], names: frozenset[str] = frozen
             if a != b:
                 break
             near += 1
-        score = sum(1 if topic in covered else 4 for topic in topics) + 2 * min(near, 3) + ("master" in words) \
+        # Money first: without it no verdict is possible.
+        score = sum(1 if topic in covered else 6 if topic == "money" else 4 for topic in topics) + 2 * min(near, 3) + ("master" in words) \
             + 3 * (not link.menu) + 4 * any(name in words for name in names)
         if score > best_score:
             best, best_score = link, score

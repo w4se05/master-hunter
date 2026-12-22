@@ -107,6 +107,13 @@ def test_best_link_looks_for_topics_not_yet_covered():
     assert net.best_link([first, second], tried | {net.same_page(link.url)}).url.endswith("/benefits")
 
 
+def test_best_link_prefers_the_money_page_over_a_page_that_only_names_the_programme():
+    links = [("/the-award-experience", "The Award experience", False), ("/webinar-scholarships", "Webinar: scholarships", False),
+             ("/admission", "Admission", True), ("/fees", "Scholarships and fees", True)]
+    home = net.Page("https://award.example/", "Award", "", [net.Link("https://award.example" + p, t, "", m) for p, t, m in links])
+    assert net.best_link([home], {net.same_page(home.url)}, frozenset({"award"})).url.endswith("/fees")
+
+
 def test_catalogue_is_followed_until_a_page_repeats(web):
     def listing(names, *numbers):
         items = "".join(f"<li><a href='https://{n}.example/'>Programme {n}</a> short text</li>" for n in names)
