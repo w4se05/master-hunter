@@ -1,6 +1,7 @@
 """Downloads. Every page is untrusted: public addresses only, polite, size-limited, never a login or bot check."""
 import hashlib
 import io
+import logging
 import re
 import socket
 import threading
@@ -16,6 +17,7 @@ from selectolax.lexbor import LexborHTMLParser
 
 from . import config
 
+logging.getLogger("pypdf").setLevel(logging.CRITICAL)  # it reports every odd font; a PDF we cannot read raises instead
 AGENT = "Fullride"
 USER_AGENT = f"{AGENT}/1.0 (personal scholarship finder, runs on one person's computer)"
 NAT64 = ip_network("64:ff9b::/96")

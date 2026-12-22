@@ -133,6 +133,13 @@ def check_value(field: str, value: str | None, quote: str) -> str | None:
         kind, _, language = (part.strip() for part in low.partition(":"))
         named = plain(language) and plain(language) in plain(quote) and not ENGLISH.search(plain(language))
         return "none" if low == "none" else f"{kind}: {language}" if named and kind in ("required", "compulsory_year") else None
+    if field == "field_limit":
+        kind, _, listed = low.partition(":")
+        if kind != "no":
+            return value if kind in ("all", "yes") else None
+        words = {word for word in re.findall(r"[^\W\d_]{4,}", plain(listed)) if word != "master"}
+        shown = sum(word in plain(quote) for word in words)
+        return value if words and shown * 2 >= len(words) else None  # the quote must name the fields that shut the user out
     if field == "level":
         levels = [part for part in re.split(r"[,\s/]+", low) if part in LEVELS]
         return ",".join(sorted(set(levels))) or None
@@ -163,7 +170,7 @@ def check_value(field: str, value: str | None, quote: str) -> str | None:
             return "none"
         # An intake may be written 2030/31, and a word such as "two" counts as the number 2.
         return value if wanted and wanted <= numbers(re.sub(r"(20\d\d)[/-]\d\d(?!\d)", r"\1", quote)) else None
-    return value  # nationality, field_limit and document: the quote itself is the evidence
+    return value  # nationality and document: the quote itself is the evidence
 
 
 def check_claims(claims: list[dict], pages: list[dict], official: set[str]) -> list[dict]:

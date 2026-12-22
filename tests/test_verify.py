@@ -78,3 +78,13 @@ def test_an_english_test_is_not_another_language():
     ("https://notgov.example", ["Northlake Award"], False), ("ftp:/bad", ["bad"], False)])
 def test_who_owns_a_site(url, names, expected):
     assert looks_official(url, *names) is expected
+
+
+@pytest.mark.parametrize("value, quote, kept", [
+    ("limited number", "Awarded to a limited number of students", False),
+    ("no: Maritime Policy, Laws", "Both courses are delivered by the national centre, as below", False),
+    ("no: economics", "The Graduate School of Economics holds a special recruitment", True),
+    ("yes: history", "Open to all applicants in the arts", True),
+    ("all", "Any field of study", True)])
+def test_a_field_limit_must_be_named_in_its_quote(value, quote, kept):
+    assert bool(check_value("field_limit", value, quote)) == kept

@@ -19,7 +19,9 @@ appear only in `evals/`.
 ## Reading pages
 
 - **selectolax, not trafilatura.** Trafilatura removes tables and side boxes, and that is where deadlines often are.
-- **Links are chosen by topic**: who can apply, money, dates, how to apply. Menu links count less. PDFs count.
+- **Links are chosen by topic**: money first, then who can apply, dates and how to apply. Menu links count less. PDFs count.
+- **Deep mode reads at most 150 leads.** It usually finds more. The rest are listed by name under "Found but not read",
+  and each has a button to read it.
 - **An unreadable page gets one more try.** The search step is asked for another official address, once.
 - **Proxies in the environment are ignored.** The downloader connects to the exact address it checked. A proxy would
   break that. Behind a company proxy the app will not work.
@@ -33,6 +35,9 @@ appear only in `evals/`.
   that disagree are then simply a conflict, and both are shown.
 - **Match is strict.** It needs an announced round and official words that the full funding covers the user's own
   intake. Rounds more than a year away are rarely announced, so they are Check, with a Projected date.
+- **A No is read twice.** A quote can be real and still be misread, for example "all fields except medicine" taken as
+  "only medicine". So a second, independent call sees the text around each quote. If it disagrees, the rule becomes
+  Unknown and the scholarship stays visible as Check. It can never turn into a Match this way.
 - **Silence is not a pass.** "The page does not mention an age limit" counts only if we read the official list of
   requirements and no page contains a telltale word such as "years of age". Otherwise the rule is Unknown.
 - **"Enough to live on" is measured.** The stipend is compared with an official monthly living cost found live, with

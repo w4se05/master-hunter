@@ -36,7 +36,7 @@
     "Later"
    ],
    "group": "find",
-   "note": "",
+   "note": "In December 2026 the official site was offline after a cyberattack, so 'Couldn't read' was the correct answer then",
    "pattern": "(?=.*(DAAD|German Academic Exchange))(?=.*(STEM|stud(y|ies)|master))"
   },
   {
@@ -145,7 +145,7 @@
     "Later"
    ],
    "group": "find",
-   "note": "compulsory Korean year"
+   "note": "compulsory Korean year; in December 2026 one official page also described places without it, so Check was reported"
   },
   {
    "name": "Stipendium Hungaricum",
