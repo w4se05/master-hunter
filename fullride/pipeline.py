@@ -1,6 +1,5 @@
 """Runs the stages in order, saves after every step, and can be stopped, killed and resumed."""
 import re
-import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -25,14 +24,6 @@ class OutOfBudget(Exception):
 
 def today() -> date:
     return date.today()
-
-
-def online() -> bool:
-    try:
-        socket.create_connection(("api.anthropic.com", 443), timeout=5).close()
-        return True
-    except OSError:
-        return False
 
 
 class Run:
@@ -396,8 +387,12 @@ def could_not_read(lead: dict) -> None:
     db.execute("UPDATE leads SET stage = 'done', error = ?, result = NULL WHERE id = ?", lead["error"], lead["id"])
 
 
+# Rules that rest on understanding a sentence. The others are sums done in Python, on facts we do not send out.
+READ_RULES = {"level", "tuition", "living", "duration", "language", "other_language", "nationality", "field", "round"}
+
+
 def judge(run, lead: dict) -> dict | None:
-    """Extract, verify, decide, and for a likely match try to disprove it. Saves the result.
+    """Extract, verify, decide, then read again: a No must be confirmed and a likely match must survive a disproof. Saves the result.
 
     Returns None, with lead["error"] set, if the pages do not describe this scholarship.
     """
@@ -426,6 +421,10 @@ def judge(run, lead: dict) -> dict | None:
     pages = [{**p, "official": net.site_of(p["url"]) in official} for p in pages]
     cost = living_cost(run, lead, monthly(Facts(claims, now)))
     result = decide(lead, claims, profile, home, now, cost, pages=pages)
+    if failed := [r for r in result["rules"] if r["status"] == "fail" and r["id"] in READ_RULES and r["evidence"]]:
+        doubts = {r.rule: r.reason for r in
+                  extract.confirm_no(lead, failed, pages, profile.nationality, profile.fields, now).readings if not r.holds}
+        result = decide(lead, claims, profile, home, now, cost, pages=pages, doubts=doubts)
     if result["verdict"] == "Match" or (result["verdict"] == "Check" and result["only_round_unknown"]):
         intake = result["round"] and result["round"]["intake"]
         problems = []
@@ -513,7 +512,7 @@ def work(run_id: int) -> None:
     status, reason = "failed", "Something unexpected went wrong."
     run = None
     try:
-        if not online():
+        if not engine.online():
             raise engine.AskError("offline")
         run = Run(run_id)
         reason = run.go()
@@ -545,7 +544,7 @@ def mark_interrupted() -> None:
 def recheck(lead_id: int) -> str | None:
     """Read one scholarship again, with today's profile. Returns an error message or None."""
     lead = db.row("SELECT * FROM leads WHERE id = ?", lead_id)
-    if not online():
+    if not engine.online():
         return engine.MESSAGES["offline"]
     engine.reset()
     row = db.row("SELECT * FROM runs WHERE id = ?", lead["run_id"])

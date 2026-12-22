@@ -29,7 +29,7 @@ class Brain:
     """A fake ask(). Counts calls by schema, and can be told what to answer or when to fail."""
 
     def __init__(self):
-        self.calls, self.claims, self.fail, self.problems = [], claims(), {}, []
+        self.calls, self.claims, self.fail, self.problems, self.holds = [], claims(), {}, [], True
         self.found = [("Northlake Award", URL, "funder")]
 
     def __call__(self, prompt, schema, web=False):
@@ -49,6 +49,8 @@ class Brain:
             return extract.Extraction(kind="scholarship", name="x", funder="x", country="Northlake", claims=self.claims)
         if name == "Disproof":
             return extract.Disproof(problems=self.problems)
+        if name == "Readings":
+            return extract.Readings(readings=[dict(rule="tuition", holds=self.holds, reason="Only one track costs money.")])
         raise AssertionError(name)
 
     def count(self, name):
@@ -60,7 +62,7 @@ def brain(monkeypatch):
     brain = Brain()
     monkeypatch.setattr(ask, "ask", brain)
     monkeypatch.setattr(pipeline, "today", lambda: date(2030, 1, 10))
-    monkeypatch.setattr(pipeline, "online", lambda: True)
+    monkeypatch.setattr(pipeline.engine, "online", lambda: True)
     monkeypatch.setattr(net, "fetch", lambda url: net.Page(url, "Northlake Award", TEXT))
     return brain
 
@@ -109,6 +111,16 @@ def test_a_verified_disproof_blocks_a_match_and_an_invented_one_does_not(brain):
     assert results(search())["Northlake Award"]["verdict"] == "Match"
     brain.problems[0].quote = "For the 2030 intake there are 20 full scholarships"
     assert results(search())["Northlake Award"]["verdict"] == "Check"
+
+
+def test_a_no_stands_only_if_a_second_reading_confirms_it(brain):
+    brain.claims = claims(tuition=("partial", QUOTES["tuition"][1]))
+    assert results(search())["Northlake Award"]["verdict"] == "No"
+    assert QUOTES["tuition"][1] in next(p for name, p, _ in brain.calls if name == "Readings")
+    brain.holds = False
+    result = results(search())["Northlake Award"]
+    assert result["verdict"] == "Check"  # doubt opens a question, it never makes a Match
+    assert "Two readings disagree" in next(r["note"] for r in result["rules"] if r["id"] == "tuition")
 
 
 def test_listing_site_is_never_official(brain):
@@ -167,7 +179,7 @@ def test_killed_run_resumes_without_repeating_finished_work(brain):
 
 
 def test_offline_says_so_and_adds_nothing(brain, monkeypatch):
-    monkeypatch.setattr(pipeline, "online", lambda: False)
+    monkeypatch.setattr(pipeline.engine, "online", lambda: False)
     run_id = search()
     run = db.row("SELECT * FROM runs WHERE id = ?", run_id)
     assert "internet" in run["stop_reason"] and not results(run_id) and not brain.calls

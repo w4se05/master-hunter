@@ -99,7 +99,7 @@ def test_calendar_text_is_escaped_and_folded():
 
 def test_recheck_reports_problems_in_plain_words(client, monkeypatch):
     lead = client.get(f"/api/runs/{add_run(('alpha', 'Check'))}").json()["results"][0]["id"]
-    monkeypatch.setattr(pipeline, "online", lambda: False)
+    monkeypatch.setattr(pipeline.engine, "online", lambda: False)
     reply = client.post(f"/api/leads/{lead}/recheck")
     assert reply.status_code == 502 and "internet" in reply.json()["detail"]
     assert client.get(f"/api/leads/{lead}").json()["result"]["verdict"] == "Check"

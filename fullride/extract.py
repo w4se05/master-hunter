@@ -82,6 +82,16 @@ class Disproof(BaseModel):
     problems: list[Problem]
 
 
+class Reading(BaseModel):
+    rule: str
+    holds: bool
+    reason: str = Field(description="one short plain sentence for the student")
+
+
+class Readings(BaseModel):
+    readings: list[Reading]
+
+
 class LivingCost(BaseModel):
     page_url: str | None = Field(description="official page that states the monthly living cost for a student")
 
@@ -192,6 +202,35 @@ A date that has passed for an older intake is not a problem. If you find nothing
 
 {wrap(pages)}"""
     return engine.ask(prompt, Disproof)
+
+
+def confirm_no(lead: dict, failed: list[dict], pages: list[dict], nationality: str, fields: list[str], today) -> Readings:
+    """A quote can be real and still be misread. Ask again, with the text around each quote."""
+    text = {p["url"]: p["text"] for p in pages}
+    findings, passages = [], []
+    for rule in failed:
+        findings.append(f"- rule: {rule['id']}. Finding: {rule['note']}")
+        for e in rule["evidence"]:
+            page = text.get(e["url"], "")
+            words = r"\s*".join(re.escape(word) for word in e["quote"].split())
+            at = re.search(words, page)
+            around = page[max(0, at.start() - 900):at.end() + 900] if at else e["quote"]
+            findings.append(f"  based on the words: {e['quote']}")
+            passages.append({"url": e["url"], "title": "", "text": around})
+    prompt = f"""A first reading ruled out "{lead['name']}" for a master's student. The student is a citizen of
+{nationality or 'an unknown country'}, is interested in {', '.join(fields)} and wants an English-taught, fully paid degree. Today is {today}.
+Check each finding below against the passages. Return one reading per rule: holds = true only if the page's words clearly
+rule this student out. Set holds = false if the first reading misunderstood them, for example:
+- the words list exceptions or exclusions, and the student is not in them, or the other way round
+- the condition belongs to one track, university, option or degree level, and the student can choose another
+- the words state a normal or maximum length that is long enough for a whole master's degree
+- the condition is optional, or only applies to some applicants
+
+Findings:
+{chr(10).join(findings)}
+
+{wrap(passages)}"""
+    return engine.ask(prompt, Readings)
 
 
 def find_living_cost(country: str, currency: str) -> LivingCost:

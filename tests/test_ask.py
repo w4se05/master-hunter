@@ -58,6 +58,14 @@ def test_problems_the_user_must_fix_are_not_retried(cli, mode):
     assert error.value.kind == mode and error.value.final and calls() == 1
 
 
+def test_network_lost_during_a_search_is_reported_as_offline(cli, monkeypatch):
+    calls = cli("not_json")
+    monkeypatch.setattr(ask, "online", lambda: False)
+    with pytest.raises(ask.AskError) as error:
+        ask.ask("x", Answer)
+    assert error.value.kind == "offline" and calls() == 1
+
+
 def test_one_retry_can_succeed(cli):
     calls = cli("flaky")
     assert ask.ask("x", Answer).answer == "x" and calls() == 2

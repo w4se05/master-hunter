@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import tempfile
 import threading
@@ -52,7 +53,17 @@ def ask(prompt: str, schema: type[BaseModel], web: bool = False) -> BaseModel:
     except AskError as error:
         if error.final:
             raise
+        if not online():  # the CLI may only say "timeout" when the network is gone
+            raise AskError("offline")
         return _once(prompt, schema, web)
+
+
+def online() -> bool:
+    try:
+        socket.create_connection(("api.anthropic.com", 443), timeout=5).close()
+        return True
+    except OSError:
+        return False
 
 
 def reset() -> None:

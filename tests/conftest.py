@@ -11,6 +11,7 @@ def own_data(tmp_path, monkeypatch):
     def blocked():
         raise AssertionError("a test tried to call the real CLI")
     monkeypatch.setattr(ask, "_command", blocked)
+    monkeypatch.setattr(ask, "online", lambda: True)
     ask.reset()
     yield
     ask.reset()

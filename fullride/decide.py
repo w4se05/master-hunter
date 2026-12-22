@@ -186,8 +186,9 @@ def find_rounds(facts: Facts) -> tuple[list[Round], list[list[dict]]]:
             first, last = sorted((new, twin), key=lambda r: r.closes)
             extra = () if first.closes == last.closes else (("Earlier closing date", first.closes),)
             deadline = min(first.deadline, last.deadline)
-            new = replace(last, deadline=deadline, start=last.start or first.start,
-                          opens=next((day for day in (first.opens, last.opens) if day and day <= deadline), None), projected=last.projected and first.projected,
+            opening = next((day for day in (first.opens, last.opens) if day and day <= deadline), None)
+            new = replace(last, deadline=deadline, start=last.start or first.start, opens=opening,
+                          projected=last.projected and first.projected,
                           steps=tuple(sorted({*last.steps, *first.steps, *extra}, key=lambda s: s[1])))
         rounds.append(new)
     return rounds, conflicts
@@ -243,7 +244,8 @@ def silence(rule_id: str, facts: Facts) -> tuple[str, str, list]:
 
 
 def decide(lead: dict, claims: list[dict], profile: Profile, home: dict, today: date,
-           cost: dict | None = None, problems: list[dict] = (), pages: list[dict] = ()) -> dict:
+           cost: dict | None = None, problems: list[dict] = (), pages: list[dict] = (),
+           doubts: dict[str, str] | None = None) -> dict:
     facts = Facts(claims, today, pages)
     rules: list[Rule] = []
     conflicts: list[dict] = []
@@ -330,6 +332,9 @@ def decide(lead: dict, claims: list[dict], profile: Profile, home: dict, today: 
             warnings.append(f"Tight: your degree is needed by {day}, {gap} days after you graduate.")
         warnings += _near_miss(rounds, profile.graduation_date, need, today, needed, counted, chosen)
 
+    for r in rules:
+        if r.status == FAIL and r.id in (doubts or {}):  # a No that a second reading does not confirm stays open
+            r.status, r.note = UNKNOWN, f"Two readings disagree, so read the quote yourself. {doubts[r.id]}"
     failed = [r for r in rules if r.status == FAIL]
     unknown = [r for r in rules if r.status == UNKNOWN]
     verdict = "No" if failed else "Later" if late else "Check" if unknown else "Match"
