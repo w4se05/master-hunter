@@ -236,7 +236,8 @@ async function leadScreen(id) {
   } }, lead.tracked ? "Tracked" : "Track this");
   const parts = [h("p", {}, h("a", { href: `#/results/${lead.run_id}` }, "Back to results")), h("h1", {}, lead.name),
     h("p", { class: "quiet" }, [lead.funder, lead.country].filter(Boolean).join(". "))];
-  if (!r) return [...parts, notice("bad", h("p", {}, h("b", {}, "Couldn't read. "), lead.error ?? "This lead was not checked in this search.")),
+  if (!r) return [...parts, lead.error ? notice("bad", h("p", {}, h("b", {}, "Couldn't read. "), lead.error))
+    : notice("", h("p", {}, h("b", {}, "Not read yet. "), "The search found this but did not read it. Press Re-check now to read it.")),
     lead.url && h("p", {}, "Read it yourself: ", link(lead.url)), h("div", { class: "row" }, lead.url && again, track)];
   const round = r.round;
   parts.push(h("p", {}, h("span", { class: `verdict v-${r.verdict}` }, r.verdict), " ", r.why),
