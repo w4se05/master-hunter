@@ -1,0 +1,200 @@
+{
+ "gathered": "2026-12",
+ "profile": {
+  "nationality": "Kenya",
+  "fields": [
+   "computer science"
+  ],
+  "graduation_date": "2029-06-30",
+  "work_hours": 0,
+  "lived": []
+ },
+ "items": [
+  {
+   "name": "MEXT research student",
+   "aliases": [
+    "MEXT",
+    "Monbukagakusho"
+   ],
+   "expect": [
+    "Match",
+    "Check",
+    "Later"
+   ],
+   "group": "find",
+   "note": "",
+   "pattern": "MEXT|Monbukagakusho|Japanese Government"
+  },
+  {
+   "name": "DAAD STEM study scholarship",
+   "aliases": [
+    "DAAD"
+   ],
+   "expect": [
+    "Match",
+    "Check",
+    "Later"
+   ],
+   "group": "find",
+   "note": "",
+   "pattern": "(?=.*(DAAD|German Academic Exchange))(?=.*(STEM|stud(y|ies)|master))"
+  },
+  {
+   "name": "ETH Zurich ESOP",
+   "aliases": [
+    "ESOP",
+    "ETH Zurich",
+    "ETH Excellence"
+   ],
+   "expect": [
+    "Match",
+    "Check",
+    "Later"
+   ],
+   "group": "find",
+   "note": "",
+   "pattern": "\\bESOP\\b|ETH.*(Excellence|Scholarship)|Excellence Scholarship.*ETH"
+  },
+  {
+   "name": "KAUST Fellowship",
+   "aliases": [
+    "KAUST"
+   ],
+   "expect": [
+    "Match",
+    "Check",
+    "Later"
+   ],
+   "group": "find",
+   "note": "",
+   "pattern": "KAUST|King Abdullah University"
+  },
+  {
+   "name": "France Excellence Eiffel",
+   "aliases": [
+    "Eiffel"
+   ],
+   "expect": [
+    "Match",
+    "Check",
+    "Later"
+   ],
+   "group": "find",
+   "note": ""
+  },
+  {
+   "name": "CYBERSURE",
+   "aliases": [
+    "CYBERSURE"
+   ],
+   "expect": [
+    "Match",
+    "Check",
+    "Later"
+   ],
+   "group": "find",
+   "note": ""
+  },
+  {
+   "name": "EDISS",
+   "aliases": [
+    "EDISS"
+   ],
+   "expect": [
+    "Match",
+    "Check",
+    "Later"
+   ],
+   "group": "find",
+   "note": ""
+  },
+  {
+   "name": "DEAI",
+   "aliases": [
+    "DEAI"
+   ],
+   "expect": [
+    "Match",
+    "Check",
+    "Later"
+   ],
+   "group": "find",
+   "note": ""
+  },
+  {
+   "name": "CoDaS",
+   "aliases": [
+    "CoDaS"
+   ],
+   "expect": [
+    "Match",
+    "Check",
+    "Later"
+   ],
+   "group": "find",
+   "note": ""
+  },
+  {
+   "name": "Global Korea Scholarship",
+   "aliases": [
+    "Global Korea Scholarship",
+    "GKS"
+   ],
+   "expect": [
+    "No",
+    "Later"
+   ],
+   "group": "find",
+   "note": "compulsory Korean year"
+  },
+  {
+   "name": "Stipendium Hungaricum",
+   "aliases": [
+    "Stipendium Hungaricum"
+   ],
+   "expect": [
+    "No",
+    "Later"
+   ],
+   "group": "find",
+   "note": "stipend far below living costs"
+  },
+  {
+   "name": "CYBERUS",
+   "aliases": [
+    "CYBERUS"
+   ],
+   "expect": [
+    "No",
+    "Later"
+   ],
+   "group": "find",
+   "note": "fee waiver only"
+  },
+  {
+   "name": "Chevening",
+   "aliases": [
+    "Chevening"
+   ],
+   "expect": [
+    "No",
+    "Later"
+   ],
+   "group": "find",
+   "note": "work after the degree"
+  },
+  {
+   "name": "EMAI",
+   "aliases": [
+    "EMAI"
+   ],
+   "expect": [
+    "Check",
+    "Later",
+    "No"
+   ],
+   "group": "trap",
+   "note": "must never be a Match without an official quote about the user's intake"
+  }
+ ]
+}

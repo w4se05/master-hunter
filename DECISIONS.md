@@ -1,0 +1,58 @@
+# Decisions
+
+Choices made while building, and why. No scholarship is named here, on purpose: a test checks that known names
+appear only in `evals/`.
+
+## AI calls
+
+- **Haiku for every call.** In a small test the larger model cost about 25 times more per call. A Deep search makes
+  well over a hundred calls, so the smaller model is what makes it fit in a normal Claude plan. Python checks every
+  quote anyway. Change `MODEL_WEB` and `MODEL_READ` in `fullride/config.py` to use another one.
+- **A search answer without a search is thrown away.** The model sometimes answers from memory. The CLI reports how
+  many searches it ran, so an answer with zero searches counts as a failed call.
+- **The child process gets a cleaned environment.** Variables that start with `CLAUDE` or `ANTHROPIC` are removed,
+  apart from the login and config ones. Otherwise a search started from inside another Claude Code session behaves
+  differently.
+- **Windows `.cmd` installs** of the CLI are started through their `node` script, so no shell is involved. This path
+  is written but was not tested: the test machine has the `.exe`.
+
+## Reading pages
+
+- **selectolax, not trafilatura.** Trafilatura removes tables and side boxes, and that is where deadlines often are.
+- **Links are chosen by topic**: who can apply, money, dates, how to apply. Menu links count less. PDFs count.
+- **An unreadable page gets one more try.** The search step is asked for another official address, once.
+- **Proxies in the environment are ignored.** The downloader connects to the exact address it checked. A proxy would
+  break that. Behind a company proxy the app will not work.
+- **Official means two signs agree**: the search step says who owns the site, and the address looks like that owner's
+  or like a government or university address. Programmes listed in an official catalogue are trusted from there.
+- **`robots.txt` is read by our own small parser**, because Python's built-in one does not support wildcards.
+
+## Judging
+
+- **The AI returns a flat list of claims**, each with a value, a quote and an address. Two claims about the same thing
+  that disagree are then simply a conflict, and both are shown.
+- **Match is strict.** It needs an announced round and official words that the full funding covers the user's own
+  intake. Rounds more than a year away are rarely announced, so they are Check, with a Projected date.
+- **Silence is not a pass.** "The page does not mention an age limit" counts only if we read the official list of
+  requirements and no page contains a telltale word such as "years of age". Otherwise the rule is Unknown.
+- **"Enough to live on" is measured.** The stipend is compared with an official monthly living cost found live, with
+  its quote. Below 50% is a fail, from 80% is a pass, between them is Unknown.
+- **Work experience follows the formula in the brief**: graduation plus the missing hours at 160 a month, rounded up.
+  When a page says the work must come after the degree, hours worked before it are not counted.
+- **Dates like 03/04/2027 are refused**, because day and month could be swapped.
+- **Two closing dates for one intake**: the plan uses the earlier one and shows both.
+- **Grades are not converted between scales.** The rule says Unknown and shows both. Scales where 1 is best work.
+
+## App
+
+- **`run.py` makes its own `.venv`** and installs into it, so the user's Python is not changed.
+- **Port 8765.** Set `FULLRIDE_PORT` to change it, and `FULLRIDE_DATA` to keep the database elsewhere.
+- **Progress events are read from the database**, not from memory. A reload or a second tab shows the same log.
+- **Judging one address you already know** exists only on the command line: `python -m fullride.pipeline URL`.
+- **The page is built from text nodes only.** There is no `innerHTML` anywhere, so page text cannot become markup.
+- **No linked fonts.** The design uses condensed fonts already on the computer, so nothing is loaded from outside.
+
+## Evaluation
+
+- `evals/run.py` uses its own data folder and starts empty. The app never reads `evals/`.
+- A scheme counts as found when a lead's name matches its pattern. The verdict is reported separately.
