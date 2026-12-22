@@ -34,7 +34,7 @@ class MoreQueries(BaseModel):
 
 
 class FoundLead(BaseModel):
-    name: str
+    name: str = Field(description="the scheme's own name and short name only: no dates, amounts, status or remarks")
     funder: str
     country: str = Field(description="names of the countries where the student studies, with commas, nothing else")
     official_url: str | None = Field(description="the funder's or programme's own page, not a listing site")

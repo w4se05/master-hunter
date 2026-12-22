@@ -88,7 +88,7 @@ class Run:
     # ----- the stages -----
 
     def go(self) -> str:
-        end = "every lead was checked"
+        end = "every lead there was room for was read"
         try:
             if self.stage == "plan":
                 self.plan()
