@@ -67,7 +67,8 @@ def degree_in_time(graduation: date, r: Round, need: Need) -> bool:
     day = need.day(r)
     if day:
         return graduation <= day
-    return graduation.year <= r.intake if r.intake else graduation <= r.closes
+    # Only the intake year is known: assume the latest usual start, 1 October.
+    return graduation <= date(r.intake, 10, 1) if r.intake else graduation <= r.closes
 
 
 def timeline(rounds: list[Round], years: int = 8) -> list[Round]:

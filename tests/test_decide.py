@@ -56,6 +56,12 @@ def test_degree_needed_on_a_fixed_day():
     assert first_round([WINTER], date(2030, 6, 1), fixed, TODAY).closes == date(2031, 1, 15)
 
 
+def test_intake_without_a_start_date_is_not_offered_to_later_graduates():
+    unknown_start = [c for c in GOOD if c["field"] not in ("study_start", "degree_needed_by")]
+    assert run(unknown_start, person(graduation_date="2030-06-30"))["round"]["intake"] == 2030
+    assert run(unknown_start, person(graduation_date="2030-11-30"))["round"]["intake"] == 2031
+
+
 def test_today_is_the_deadline_still_counts():
     assert first_round([WINTER], date(2029, 6, 30), Need("deadline"), date(2030, 1, 15)).closes == date(2030, 1, 15)
     assert first_round([WINTER], date(2029, 6, 30), Need("deadline"), date(2030, 1, 16)).closes == date(2031, 1, 15)
