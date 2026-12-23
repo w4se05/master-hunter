@@ -35,7 +35,7 @@ class Run:
         self.profile = Profile.model_validate_json(row["profile"])
         self.about = self.profile.for_search()
         self.state = {"home": {}, "waiting": [], "used": [], "rounds": 0, "dry": 0, "new_this_round": 0,
-                      "catalogues": [], "costs": {}, "failures": [], "discovery_end": None,
+                      "catalogues": [], "fit": {}, "costs": {}, "failures": [], "discovery_end": None,
                       "usage": {"calls": 0, "failed": 0, "searches": 0, "cost_usd": 0.0}, "seconds": 0.0,
                       **db.loads(row["state"], {})}
         self.before, self.seconds_before = dict(self.state["usage"]), self.state["seconds"]
@@ -256,7 +256,7 @@ class Run:
     # ----- official pages -----
 
     def chosen_leads(self) -> list[dict]:
-        """The leads this mode has room for, taking turns between angles so that none is crowded out."""
+        """The leads this mode has room for: best fit first, and equal fits take turns between angles."""
         listing_sites = discover.drop_aggregators(self.leads())
         excluded = [plain(c) for c in self.profile.excluded_countries]
         groups: dict[int, list] = {}
@@ -271,10 +271,29 @@ class Run:
             group.sort(key=lambda lead: not trusted(lead))  # leads with a known official page first
         order = [group[i] for i in range(max(map(len, groups.values()), default=0))
                  for group in groups.values() if i < len(group)]
+        fit = self.state["fit"]
+        order.sort(key=lambda lead: -fit.get(str(lead["id"]), 2))  # a lead without a rating counts as "cannot tell"
         return order[:self.mode["leads"]]
+
+    def rank(self) -> None:
+        """Rate all leads against the profile. A batch that fails only loses its ratings."""
+        leads = [lead for lead in self.leads() if str(lead["id"]) not in self.state["fit"]]
+        self.say(f"Comparing {len(leads)} leads with your profile, to read the most promising first.")
+        hours = self.profile.work_hours
+        about = {**self.about, "work hours before graduation": "not given" if hours is None else hours}
+
+        def work(batch: list[dict]) -> None:
+            self.check_budget()
+            ratings = discover.rate_fit(batch, about)
+            with self.lock:
+                self.state["fit"].update({str(k): v for k, v in ratings.items()})
+
+        self.each(work, [leads[i:i + config.LEADS_PER_RANKING] for i in range(0, len(leads), config.LEADS_PER_RANKING)],
+                  config.READ_CALLS_AT_ONCE, "Ranking some leads")
 
     def sites(self) -> None:
         if "chosen" not in self.state:
+            self.rank()
             self.state["chosen"] = [lead["id"] for lead in self.chosen_leads()]
             self.save()
         need = [lead for lead in self.chosen_now() if lead["stage"] == "found" and not trusted(lead)]
@@ -282,8 +301,8 @@ class Run:
         self.next("read")
 
     def chosen_now(self) -> list[dict]:
-        chosen = set(self.state["chosen"])
-        return [lead for lead in self.leads() if lead["id"] in chosen]
+        leads = {lead["id"]: lead for lead in self.leads()}
+        return [leads[i] for i in self.state["chosen"] if i in leads]  # keeps the best first if a cap ends the run early
 
     def find_sites(self, leads: list[dict]) -> None:
         if not leads:

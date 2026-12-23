@@ -22,6 +22,10 @@ appear only in `evals/`.
 - **Links are chosen by topic**: money first, then who can apply, dates and how to apply. Menu links count less. PDFs count.
 - **Deep mode reads at most 150 leads.** It usually finds more. The rest are listed by name under "Found but not read",
   and each has a button to read it.
+- **The best fits are read first.** Before reading, the AI rates every lead from 0 to 3 against the profile, seeing only its
+  name, funder and country. Python sorts by that; equal ratings take turns between search angles. The rating is a guess, so
+  it only sets the order: it never hides a lead or changes a verdict. Without a rating, a lead counts as "cannot tell".
+  A scheme that asks for work experience is not rated as weak, because the user may still gain it.
 - **An unreadable page gets one more try.** The search step is asked for another official address, once.
 - **Proxies in the environment are ignored.** The downloader connects to the exact address it checked. A proxy would
   break that. Behind a company proxy the app will not work.

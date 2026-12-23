@@ -1,8 +1,9 @@
+import re
 from datetime import date
 
 import pytest
 
-from fullride import ask, db, discover, extract, net, pipeline
+from fullride import ask, config, db, discover, extract, net, pipeline
 from fullride.profile import Profile
 
 URL = "https://northlake.example/award"
@@ -29,7 +30,7 @@ class Brain:
     """A fake ask(). Counts calls by schema, and can be told what to answer or when to fail."""
 
     def __init__(self):
-        self.calls, self.claims, self.fail, self.problems, self.holds = [], claims(), {}, [], True
+        self.calls, self.claims, self.fail, self.problems, self.holds, self.fits = [], claims(), {}, [], True, {}
         self.found = [("Northlake Award", URL, "funder")]
 
     def __call__(self, prompt, schema, web=False):
@@ -43,6 +44,9 @@ class Brain:
         if name == "Leads":
             return discover.Leads(leads=[dict(name=n, funder=n, country="Northlake", official_url=u, url_owner=o,
                                               found_on=None, is_catalogue=False) for n, u, o in self.found])
+        if name == "Fits":
+            return discover.Fits(fits=[dict(id=int(i), fit=fit) for i, n in re.findall(r"^(\d+)\. (.*?) \(funder", prompt, re.M)
+                                       for word, fit in self.fits.items() if word in n])
         if name == "Sites":
             return discover.Sites(sites=[])
         if name == "Extraction":
@@ -197,6 +201,22 @@ def test_deep_mode_stops_after_two_dry_rounds(brain, monkeypatch):
     monkeypatch.setattr(ask, "ask", answer)
     run_id = search("deep")
     assert "two rounds in a row" in pipeline.coverage(run_id)["why_stopped"] and len(rounds) == 1
+
+
+def test_best_fits_are_read_first_and_the_rating_uses_the_profile(brain, monkeypatch):
+    monkeypatch.setitem(config.MODES["quick"], "leads", 2)
+    brain.found = [(f"Award {word}", f"https://{word}.example/a", "funder") for word in ("alpha", "bravo", "delta")]
+    brain.fits = {"alpha": 1, "delta": 3}  # bravo gets no rating
+    run_id = search()
+    assert {name for name, result in results(run_id).items() if result} == {"Award delta", "Award bravo"}
+    prompt = next(p for name, p, _ in brain.calls if name == "Fits")
+    assert "Freedonia" in prompt and "history" in prompt and "2005-02-03" not in prompt and "Secret University" not in prompt
+
+
+def test_a_failed_ranking_does_not_stop_the_search(brain):
+    brain.fail["Fits"] = ask.AskError("bad_output")
+    run_id = search()
+    assert results(run_id)["Northlake Award"]["verdict"] == "Match" and pipeline.coverage(run_id)["incomplete"]
 
 
 def test_duplicates_merge_but_programmes_stay_apart():

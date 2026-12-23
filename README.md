@@ -31,5 +31,5 @@ Searches use your Claude plan. No API key is needed. All caps are in `fullride/c
 - Why things are the way they are: `DECISIONS.md`.
 
 Your profile, results and saved pages stay in `data/` on this computer. Delete that folder to start fresh; it does not
-change what the next search can find. During a search, your nationality, fields, degree, country preferences and graduation
-year are sent to Claude. Your birth date and university are not.
+change what the next search can find. During a search, your nationality, fields, degree, country preferences, graduation
+year and work hours are sent to Claude. Your birth date and university are not.
