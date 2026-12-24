@@ -47,7 +47,7 @@ appear only in `evals/`.
 - **selectolax, not trafilatura.** Trafilatura removes tables and side boxes, and that is where deadlines often are.
 - **Links are chosen by topic**: money first, then who can apply, dates and how to apply. One more page is
   about what is taught, for the personal fit. Menu links count less. PDFs count.
-- **Deep mode reads at most 150 leads.** It usually finds more. The rest are listed by name under "Found but not read",
+- **Deep mode reads at most 150 leads.** It usually finds more. The rest are listed by name under "No room left in this search",
   and each has a button to read it.
 - **The best fits are read first.** Before reading, the AI rates every lead from 0 to 3 against the profile, seeing only its
   name, funder and country. Python sorts by that; equal ratings take turns between search angles. The rating is a guess, so
@@ -88,15 +88,18 @@ appear only in `evals/`.
 - **Progress events are read from the database**, not from memory. A reload or a second tab shows the same log.
 - **Judging one address you already know** exists only on the command line: `python -m fullride.pipeline URL`.
 - **The page is built from text nodes only.** There is no `innerHTML` anywhere, so page text cannot become markup.
-- **Colour marks where your CV and a page meet.** Something from your CV and the page's words about it get the same highlighter
-  colour. Everything else is ink on a plain page, so colour always means something. The one other use is the step you are on.
-  One thing keeps one colour on every screen, also when the AI words it a little differently. There are six colours, so a seventh
-  thing shares one.
-- **Lists show a sentence, pages show the proof.** A result shows one sentence, small colour marks and the number of open questions.
-  The highlighted quotes and the full reasons are on its own page.
+- **Eligibility and fit never look alike.** Eligibility is a coloured doorway with a word. Fit is a black measure of three
+  steps. The four colours belong to eligibility. Two have one more
+  use: Check's marks anything not confirmed, such as a projected date, and No's marks errors. The reasons are in [docs/brand.md](docs/brand.md).
+- **Serif is the world, sans is Fullride.** Names, quotes and your CV are set in the serif. What Fullride concludes from them
+  is set in the sans. Words from your CV are blue, next to the page's words in black.
+- **A line in the results is a summary.** It shows eligibility, fit, deadline, money and the first open question. **Why** opens the
+  reasons, and the programme's own page has every rule and quote.
+- **Sorting and filtering happen in the browser**, on what the server already sent. The default order is still the server's.
 - **An error stays next to the button that failed**, until you try again.
 - **Open questions come first.** On a scholarship page, rules that pass and long lists are folded away. Nothing is removed.
-- **No linked fonts.** The design uses the computer's own system font, so nothing is loaded from outside.
+- **The fonts are in the repository** (`static/fonts`, both under the Open Font License), so nothing is loaded from outside.
+- **Paper is the first theme, whatever the computer is set to.** Night is one button away and is remembered in the browser.
 
 ## Evaluation
 

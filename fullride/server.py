@@ -17,8 +17,8 @@ from .profile import Profile
 TOKEN = secrets.token_urlsafe(32)
 STATIC = config.ROOT / "static"
 HOSTS = {f"127.0.0.1:{config.PORT}", f"localhost:{config.PORT}"}
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
-       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
+       "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
 @asynccontextmanager
