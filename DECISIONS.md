@@ -101,4 +101,6 @@ appear only in `evals/`.
 ## Evaluation
 
 - `evals/run.py` uses its own data folder and starts empty. The app never reads `evals/`.
+- **The test person is made up**, and so is everything in the README pictures. No real person's details belong in this repo.
+  The expected verdicts were collected for another test person, so check them again the first time you run the evaluation.
 - A scheme counts as found when a lead's name matches its pattern. The verdict is reported separately.
