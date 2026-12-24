@@ -92,7 +92,7 @@ export function cvBox(done, slim = false) { // file, then the text the AI will g
     text.readOnly = true;
     try { done(await api("/cv/read", "POST", { text: text.value })); } finally { busy.hidden = true; text.readOnly = false; }
   }) }, "Analyse my CV");
-  const sheet = h("details", { class: "sheet" }, summary, h("p", { class: "small" }, h("b", {}, `${ai.name} gets exactly this text. `), "Email, phone, links, birth date and a name on the first line are already taken out. Delete anything else you do not want to send."),
+  const sheet = h("details", { class: "sheet" }, summary, h("p", { class: "small" }, h("b", {}, `${ai.name} gets exactly this text. `), "In a file you choose, your name, email, phone, links, birth date, and addresses and referees with a label are taken out where they were found. Check the text and delete anything else you do not want to send."),
     text, h("div", { class: "row" }, go), busy);
   const load = async (file) => {
     if (!file) return;

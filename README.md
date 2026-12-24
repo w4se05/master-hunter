@@ -163,9 +163,21 @@ But the AI usually runs on a company's servers, so some text goes there:
 
 | When | What the AI service gets |
 | --- | --- |
-| You press **Analyse my CV** | The CV text you see on the screen, once. Email, phone, links, birth date and a name on the first line are removed first. **A name anywhere else stays in**, so check the text |
+| You press **Analyse my CV** | The CV text you see on the screen, once. Fullride first removes what is listed below. **It can miss something**, so check the text and delete the rest yourself |
 | During a search | Your nationality, fields, degree, country preferences, graduation year, work hours and the summary of your background |
 | Never | Your birth date and the university field of your profile |
+
+This is what Fullride removes from the CV text, on your computer. In a file this happens before you see the text, and again
+before it is sent. Text that you paste is cleaned when you press **Analyse my CV**:
+
+| Removed | How it is found | What stays in |
+| --- | --- | --- |
+| Your full name, everywhere in the text, also in capitals or without accents | It is the first line, or it is in the first 10 lines, on or below a heading or label such as "Curriculum vitae", "Sơ yếu lý lịch" or "Họ và tên" | A name in another place, only a part of your name, or its words in another order. Further down, a name after "Full name", "Name:" or "Họ và tên" is removed only there |
+| Addresses | A Vietnamese or English label such as "Địa chỉ", "Hộ khẩu thường trú" or "Address". The rest of the line goes, and the next line if the address continues after a comma | An address without a label, and more lines without a comma before them |
+| Referees | A label such as "Người tham chiếu", "Người giới thiệu", "References" or "Referee". Everything goes until the next section heading or line with job dates | Referees without a label |
+| Email, phone, links and birth date | Their usual form, or a label such as "Ngày sinh" or "Date of birth" | Unusual spellings |
+
+Job dates and school names are kept, except inside the details of a referee.
 
 The CV file itself is not kept. A web search service only gets the search words. To delete everything, delete the `data`
 folder.
