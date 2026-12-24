@@ -51,7 +51,8 @@ const act = (work) => async (event) => { // a button that cannot be pressed twic
   const button = event.currentTarget;
   event.preventDefault();
   button.disabled = true;
-  try { await work(button); } catch (error) { toast(error.message); } finally { button.disabled = false; }
+  button.parentElement.querySelector(":scope > .problem")?.remove();
+  try { await work(button); } catch (error) { button.parentElement.append(h("p", { class: "problem", role: "alert" }, error.message)); } finally { button.disabled = false; }
 };
 
 const day = (iso) => iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB",
@@ -82,8 +83,16 @@ function svg(tag, props, ...children) {
 }
 const icon = (name, extra = "") => svg("svg", { viewBox: "0 0 24 24", class: `icon ${extra}`, "aria-hidden": "true" }, svg("path", { d: ICONS[name] }));
 
-// One pen for each thing in the CV. The programme's words get the same pen, so the eye can pair them.
-const pen = (text, i) => h("mark", { class: `pen${i % 4}` }, text);
+// One pen for each thing in the CV, on every screen. The programme's words get the same pen, so the eye can pair them.
+// The AI words the same thing differently each time, so two texts that share enough of their longer words count as one.
+const PENS = 6, skills = [];
+function penOf(skill) {
+  const words = new Set((skill.toLowerCase().match(/[\p{L}\d+#]{4,}/gu) ?? [skill]).map((w) => w.slice(0, 6)));
+  const alike = skills.map((seen) => [...words].filter((w) => seen.has(w)).length / Math.min(words.size, seen.size)), best = Math.max(...alike);
+  const at = best >= 0.4 ? alike.indexOf(best) : skills.push(words) - 1;
+  return `pen${at % PENS}`;
+}
+const pen = (text, skill = text) => h("mark", { class: penOf(skill) }, text);
 const bySkill = (points) => [...Map.groupBy(points, (p) => p.yours)];
 
 const FIT_WORD = { strong: "Strong fit", good: "Good fit", open: "You pick the programme", unclear: "Fit unclear", weak: "Weak fit" };
@@ -126,21 +135,23 @@ async function searchScreen() {
   const unfinished = last && last.status !== "done" && notice("bad", h("p", {}, h("b", {}, "The last search did not finish. "), last.stop_reason),
     h("div", { class: "row" }, h("button", { onclick: act(async () => { await api(`/runs/${last.id}/resume`, "POST"); route(); }) }, "Resume it"),
       h("a", { href: `#/results/${last.id}` }, "See what was found")));
-  view.append(h("h1", {}, "Find scholarships that match you"), ...[unfinished, h("div", { class: "split" },
-    h("section", {}, h("h2", {}, "Searching as"), describe(profile), h("p", { class: "small" }, h("a", { href: "#/profile" }, "Change details"))),
-    h("section", {}, h("h2", {}, profile.background ? "Is your CV newer?" : "Add your CV"),
-      h("p", { class: "quiet" }, profile.background ? "Fullride reads it again and updates what it looks for."
-        : "Without it, Fullride only knows your field. With it, every programme is compared with what you have done."), ...cvBox(analysed, true))),
-  searchForm(modes, angles), last?.status === "done" && h("p", {}, h("a", { href: `#/results/${last.id}` }, `Open your last results, ${moment(last.finished)}`))].filter(Boolean));
+  view.append(h("h1", {}, "Find scholarships that match you"), ...[unfinished, h("div", { class: "desk" },
+    h("section", {}, h("h2", {}, profile.background ? "Is there a newer CV?" : "Add your CV"),
+      h("p", { class: "quiet" }, profile.background ? "Add it first, and Fullride updates what it looks for."
+        : "Without it, Fullride only knows your field. With it, every programme is compared with what you have done."), ...cvBox(analysed, true),
+      searchForm(modes, angles)),
+    h("section", {}, h("h2", {}, "Searching as"), describe(profile), h("p", { class: "small" }, h("a", { href: "#/profile" }, "Change details")))),
+  last?.status === "done" && h("p", {}, h("a", { href: `#/results/${last.id}` }, `Open your last results, ${moment(last.finished)}`))].filter(Boolean));
   return [alarm, view];
 }
 
 function analysis({ strengths = [], work_note: note, ...values }, profile, modes, angles) {
   const now = { ...NEW_PROFILE, ...profile, ...values };
+  skills.length = 0; // a CV just read starts its colours over
   const { form, save } = profileForm(now);
   const missing = ["graduation_date", "fields"].filter((n) => !form.elements[n].value);
   return [path(1), h("h1", { tabindex: -1 }, "What your CV says about you"), h("div", { class: "split" },
-    h("section", {}, h("h2", {}, "Your strongest points"), h("ul", { class: "points" }, strengths.map((t, i) => h("li", {}, pen(t, i)))),
+    h("section", {}, h("h2", {}, "Your strongest points"), h("ul", { class: "points" }, strengths.map((t) => h("li", {}, pen(t)))),
       now.background && shut("Read the full summary", h("p", {}, now.background), h("p", { class: "small quiet" }, "Programmes are compared with this text."))),
     h("section", {}, h("h2", {}, "The facts"), describe(now), note && h("p", { class: "small quiet" }, `Work hours are an estimate. ${note}`))),
   missing.length > 0 && notice("bad", h("p", {}, h("b", {}, "Your CV does not say: "), missing.map((n) => labelOf(form, n)).join(", "), ". Please add it below.")),
@@ -172,27 +183,26 @@ const STAGES = { plan: "Plan where to look", discover: "Search the web", sites: 
 function progress(run) {
   const log = h("ol", { class: "log", reversed: true }), now = h("p", { role: "status", "aria-live": "polite" }, "Starting…");
   const stages = Object.fromEntries(Object.entries(STAGES).map(([id, name]) => [id, h("li", {}, name)]));
-  const found = h("dd", {}, "0"), pages = h("dd", {}, "0"), judged = h("dd", {}, "0");
+  const tally = h("p", { class: "tally" }, "Nothing found yet.");
   const box = h("section", {}, h("h1", {}, "Searching for your matches"),
     h("p", { class: "lead" }, run.mode === "quick" ? "A quick search usually takes about 10 minutes. You can leave this page open and do something else."
       : "A deep search can take more than an hour. You can leave this page open and do something else."),
     h("ol", { class: "stages" }, Object.values(stages)),
-    h("dl", { class: "counts" }, [[found, "scholarships found"], [pages, "pages read"], [judged, "checked against your profile"]].map(([n, name]) => h("div", {}, h("dt", {}, name), n))),
+    tally,
     h("div", { class: "row" }, h("a", { class: "button", href: `#/results/${run.id}` }, "See results so far"), h("button", { onclick: act(async (b) => {
       b.textContent = "Stopping…";
-      await api(`/runs/${run.id}/stop`, "POST");
+      try { await api(`/runs/${run.id}/stop`, "POST"); } catch (error) { b.textContent = "Stop and keep results"; throw error; }
       location.hash = `#/results/${run.id}`;
     }) }, "Stop and keep results")),
     shut("Everything it has done", log));
-  const look = async () => { // which stage it is at, and the three counts
+  const look = async () => { // which stage it is at, and how far it got
     const state = await api(`/runs/${run.id}`).catch(() => null);
     if (!state) return;
     const names = Object.keys(STAGES), at = names.indexOf(state.run.stage);
     names.forEach((name, i) => { stages[name].className = i < at ? "past" : i === at ? "now" : ""; });
     if (at >= 0 && now.parentNode !== stages[names[at]]) stages[names[at]].append(now);
-    found.textContent = state.coverage.leads;
-    pages.textContent = state.coverage.pages_read;
-    judged.textContent = state.results.filter((r) => r.verdict).length;
+    if (state.coverage.leads) tally.textContent = `So far: ${plural(state.coverage.leads, "scholarship")} found, ${plural(state.coverage.pages_read, "page")} read, `
+      + `${state.results.filter((r) => r.verdict).length} checked against your profile.`;
   };
   look();
   timer = setInterval(look, 4000);
@@ -213,6 +223,8 @@ function progress(run) {
 // ---------- results ----------
 
 const filters = { fit: "", verdict: "", country: "" };
+const MEANING = { Match: "Every rule passes on official pages.", Check: "Nothing speaks against you, but something is still open.",
+  Later: "You can enter, but only in a later round.", No: "A rule keeps you out. The reason is on each one." };
 
 async function resultsScreen(id) {
   if (!id) {
@@ -237,25 +249,26 @@ async function resultsScreen(id) {
     if (!counts[filters.verdict]) filters.verdict = "";
     const list = h("div", { role: "status" });
     const tabs = [["", "All", read.length], ...Object.entries(counts).map(([v, n]) => [v, v, n])].map(([value, name, n]) =>
-      h("button", { "aria-pressed": String(filters.verdict === value), disabled: !n, onclick: (e) => {
+      h("button", { value, disabled: !n, onclick: () => {
         filters.verdict = value;
-        tabs.forEach((t) => t.setAttribute("aria-pressed", String(t === e.currentTarget)));
         draw();
       } }, `${name} ${n}`));
     const pick = (name, label, options) => h("label", {}, h("select", { "aria-label": label, onchange: (e) => { filters[name] = e.target.value; draw(); } },
       h("option", { value: "" }, label), options.map((o) => h("option", { value: o, selected: filters[name] === o }, FIT_WORD[o] ?? o))));
+    const means = h("p", { class: "small quiet" });
     const draw = () => {
+      tabs.forEach((t) => t.setAttribute("aria-pressed", String(t.value === filters.verdict)));
+      means.textContent = MEANING[filters.verdict] ?? (counts.Match || !counts.Check ? "" : "No full Match yet. That needs official words about your own intake, and rounds more than a year away "
+        + "are usually not announced. Start with Check: nothing speaks against you there.");
       const fits = (r) => !filters.fit || [r.fit, ...r.programmes].some((f) => f?.level === filters.fit);
       const seen = read.filter((r) => fits(r) && (!filters.verdict || r.verdict === filters.verdict) && (!filters.country || (r.country ?? "").includes(filters.country)));
       const out = filters.verdict ? [] : seen.filter((r) => r.verdict === "No"), top = seen.filter((r) => !out.includes(r));
-      list.replaceChildren(...[top.length ? h("ul", { class: "hits" }, top.map(resultRow)) : h("p", { class: "quiet" }, "Nothing fits these filters."),
+      list.replaceChildren(...[top.length ? h("ul", { class: "hits" }, top.map(resultRow)) : h("p", {}, "Nothing fits these filters. ", h("button", { onclick: () => { Object.assign(filters, { fit: "", verdict: "", country: "" }); route(); } }, "Show everything")),
         out.length && shut(`Ruled out for you (${out.length})`, h("ul", { class: "hits" }, out.map(resultRow)))].filter(Boolean));
     };
     parts.push(h("div", { class: "tools" }, h("div", { class: "tabs", role: "group", "aria-label": "Verdict" }, tabs),
       pick("fit", "Any fit", Object.keys(FIT_WORD)), countries.length > 1 && pick("country", "Any country", countries)));
-    if (!counts.Match && counts.Check) parts.push(h("p", { class: "small quiet" }, "No full Match yet. That needs official words about your own intake, and rounds ",
-      "more than a year away are usually not announced. Start with Check: nothing speaks against you there."));
-    parts.push(list);
+    parts.push(means, list);
     draw();
   } else {
     parts.push(notice("", h("p", {}, run.status === "running" ? "Nothing has been read yet. The first results take a few minutes."
@@ -275,13 +288,13 @@ async function resultsScreen(id) {
 }
 
 function resultRow(r) {
-  const skills = bySkill(r.fit?.points ?? []).slice(0, 3);
-  return h("li", {}, h("div", {}, h("div", { class: "topline" }, r.fit && fitBadge(r.fit.level), r.country && h("span", {}, r.country), r.change && h("span", { class: "new" }, r.change)),
-    h("h3", {}, h("a", { href: `#/lead/${r.id}` }, r.name)),
+  const meets = bySkill(r.fit?.points ?? []).slice(0, 3), open = r.why?.startsWith("Still unknown: ") && r.why.split(", ").length;
+  return h("li", {}, h("div", {}, h("h3", {}, h("a", { href: `#/lead/${r.id}` }, r.name)),
+    h("div", { class: "topline" }, r.fit && fitBadge(r.fit.level), r.country && h("span", {}, r.country), r.change && h("span", { class: "new" }, r.change)),
     r.programmes.length ? h("ul", { class: "picks" }, r.programmes.slice(0, 3).map((p) => h("li", {}, h("b", {}, p.name), h("span", { class: "quiet" }, p.university), fitBadge(p.level))))
-      : r.fit && h("p", { class: "clamp" }, r.fit.why),
-    skills.length > 0 && h("ul", { class: "meets", "aria-label": "Meets your CV" }, skills.map(([yours], i) => h("li", {}, pen(yours, i)))),
-    h("p", { class: "small quiet clamp" }, verdict(r.verdict), " ", r.why, r.old_intake && " Its page describes an older intake.")),
+      : r.fit && h("p", { class: "clamp" }, r.fit.why.split(/(?<=[.!?])\s/)[0]),
+    meets.length > 0 && h("ul", { class: "meets", "aria-label": "Meets your CV" }, meets.map(([yours]) => h("li", {}, h("i", { class: penOf(yours) }), yours))),
+    h("p", { class: "small quiet" }, verdict(r.verdict), " ", open ? `${plural(open, "question")} still open.` : r.why, r.old_intake && " Its page describes an older intake.")),
   h("div", { class: "hit-side" }, r.round ? [h("p", {}, "Deadline ", h("span", { class: "date" }, day(r.round.deadline))),
     h("p", {}, r.round.projected && h("span", { class: "guess" }, "Projected, "), left(r.round.days_left))] : h("p", {}, "No deadline found"),
   h("p", { class: "money" }, r.money)));
@@ -305,9 +318,9 @@ function coverageBlock(c) {
 
 const source = (e) => h("cite", {}, e.intake && `About the ${e.intake} intake${e.old ? ", an older one" : ""}. `, e.official ? "Official page: " : "Not confirmed as official: ", link(e.url));
 const quote = (e) => h("blockquote", {}, `“${e.quote}”`, source(e));
-const pairs = (points) => h("ul", { class: "pairs" }, bySkill(points).map(([yours, theirs], i) => h("li", {},
-  h("div", {}, h("span", { class: "who" }, "Your CV"), pen(yours, i)),
-  h("div", {}, h("span", { class: "who" }, "Their page"), theirs.map((e) => h("blockquote", {}, pen(e.quote, i), source(e)))))));
+const pairs = (points) => h("ul", { class: "pairs" }, bySkill(points).map(([yours, theirs]) => h("li", {},
+  h("div", {}, h("span", { class: "who" }, "Your CV"), pen(yours)),
+  h("div", {}, h("span", { class: "who" }, "Their page"), theirs.map((e) => h("blockquote", {}, pen(e.quote, yours), source(e)))))));
 const RULE_ORDER = { fail: 0, unknown: 1, pass: 2 };
 const ruleRow = (rule) => h("li", {}, icon(rule.status, `s-${rule.status}`), h("div", {}, h("h3", {}, rule.label, h("span", { class: "quiet" }, rule.status === "pass" ? "" : rule.status === "fail" ? " (fails)" : " (unknown)")),
   h("p", {}, rule.note), rule.evidence.length > 0 && shut(rule.evidence.length > 1 ? `See the ${rule.evidence.length} quotes` : "See the quote", rule.evidence.map(quote))));
@@ -321,7 +334,7 @@ async function leadScreen(id) {
   const track = h("button", { class: r && "go", disabled: lead.tracked, onclick: async (e) => {
     const b = e.currentTarget;
     try { await api(`/leads/${id}/track`, "POST"); b.textContent = "Tracked"; b.disabled = true; toast("Added to Tracked."); }
-    catch (error) { toast(error.message); }
+    catch (error) { b.parentElement.append(h("p", { class: "problem", role: "alert" }, error.message)); }
   } }, lead.tracked ? "Tracked" : [icon("bookmark"), "Track this"]);
   const top = [h("a", { class: "back", href: `#/results/${lead.run_id}` }, icon("back"), "Back to results"), h("h1", { class: "title" }, lead.name),
     h("p", { class: "quiet" }, [lead.funder, lead.country].filter(Boolean).join(" · "))];
@@ -334,17 +347,18 @@ async function leadScreen(id) {
   official.prepend(icon("out"));
   const dock = h("aside", { class: "dock", "aria-label": "Verdict and dates" }, verdict(r.verdict), h("p", { class: "small" }, r.why),
     h("h2", {}, "Do this next"), h("p", {}, r.next),
-    h("h2", {}, "Deadline"), round ? [h("p", { class: "date" }, day(round.deadline)), h("p", { class: "small quiet" }, round.projected && h("span", { class: "guess" }, "Projected, not confirmed. "), left(round.days_left))]
-      : h("p", {}, "No date found"),
-    h("h2", {}, "Money"), h("p", {}, r.money), h("div", { class: "buttons" }, track, official, again), h("p", { class: "small quiet" }, `Last checked ${moment(r.checked)}`));
+    h("div", { class: "terms" }, h("div", {}, h("h2", {}, "Deadline"), round ? [h("p", { class: "date" }, day(round.deadline)), h("p", { class: "small quiet" }, round.projected && h("span", { class: "guess" }, "Projected, not confirmed. "), left(round.days_left))]
+      : h("p", {}, "No date found")),
+      h("div", {}, h("h2", {}, "Money"), h("p", {}, r.money))), h("div", { class: "buttons" }, track, official, again), h("p", { class: "small quiet" }, `Last checked ${moment(r.checked)}`));
 
-  const body = [...r.warnings.map((w) => notice("", h("p", {}, w))), r.old_intake && notice("", h("p", {}, "The pages describe an older intake. Rules and money may have changed."))];
+  const care = [...r.warnings, ...(r.old_intake ? ["The pages describe an older intake. Rules and money may have changed."] : [])];
+  const body = [care.length > 0 && notice("", care.length > 1 ? h("ul", { class: "dots" }, care.map((w) => h("li", {}, w))) : h("p", {}, care[0]))];
   if (r.fit) body.push(h("h2", {}, "Where you and it meet"), h("div", { class: "topline" }, fitBadge(r.fit.level)), h("p", {}, r.fit.why),
     r.fit.points.length > 0 && pairs(r.fit.points), r.fit.gap && h("p", {}, h("b", {}, "What may be missing: "), r.fit.gap),
     h("p", { class: "small quiet" }, "This is the AI's opinion about the content. It does not change the verdict."));
   if (r.programmes) body.push(h("h2", {}, "Programmes you could choose"), r.programmes.length
     ? [h("p", { class: "quiet" }, "Fullride read these programme pages. It did not check that this scholarship can be used for them, so ask the university first."),
-      r.programmes.map((p) => h("section", { class: "programme" }, h("div", { class: "topline" }, fitBadge(p.level), h("span", {}, p.university)), h("h3", {}, link(p.url, p.name)),
+      r.programmes.map((p) => h("section", { class: "programme" }, h("h3", {}, link(p.url, p.name)), h("div", { class: "topline" }, fitBadge(p.level), h("span", {}, p.university)),
         h("p", {}, p.why), p.gap && h("p", {}, h("b", {}, "What may be missing: "), p.gap), !p.english && h("p", { class: "small guess" }, "The pages we read do not say that it is taught in English."),
         shut("Where it meets your CV", pairs(p.points), p.english && quote(p.english))))]
     : h("p", {}, "No programme that clearly fits you was found this time. Press Re-check now to look again."));
@@ -526,7 +540,7 @@ async function route() {
 async function you() { // the side panel: what every search is matched against
   const { profile: p } = await api("/state").catch(() => ({}));
   document.getElementById("you").replaceChildren(...(p ? [h("b", {}, p.degree || "Your profile"), p.graduation_date && h("p", { class: "quiet" }, `Graduating ${day(p.graduation_date)}`),
-    h("ul", {}, (p.fields ?? []).slice(0, 4).map((f, i) => h("li", {}, pen(f, i)))), h("a", { href: "#/" }, "Use a newer CV")].filter(Boolean)
+    h("p", {}, (p.fields ?? []).join(", ")), h("a", { href: "#/" }, "Use a newer CV")].filter(Boolean)
     : [h("p", { class: "quiet" }, "No CV yet. Everything here is matched to it.")]));
 }
 

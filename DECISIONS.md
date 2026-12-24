@@ -90,6 +90,11 @@ appear only in `evals/`.
 - **The page is built from text nodes only.** There is no `innerHTML` anywhere, so page text cannot become markup.
 - **Colour marks where your CV and a page meet.** Something from your CV and the page's words about it get the same highlighter
   colour. Everything else is ink on a plain page, so colour always means something. The one other use is the step you are on.
+  One thing keeps one colour on every screen, also when the AI words it a little differently. There are six colours, so a seventh
+  thing shares one.
+- **Lists show a sentence, pages show the proof.** A result shows one sentence, small colour marks and the number of open questions.
+  The highlighted quotes and the full reasons are on its own page.
+- **An error stays next to the button that failed**, until you try again.
 - **Open questions come first.** On a scholarship page, rules that pass and long lists are folded away. Nothing is removed.
 - **No linked fonts.** The design uses the computer's own system font, so nothing is loaded from outside.
 

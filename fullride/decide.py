@@ -338,7 +338,8 @@ def decide(lead: dict, claims: list[dict], profile: Profile, home: dict, today: 
         day = need.day(chosen)
         gap = (day - profile.graduation_date).days if day else None
         if gap is not None and 0 <= gap <= config.TIGHT_DAYS:
-            warnings.append(f"Tight: your degree is needed by {day.day} {day:%b %Y}, {gap} day{'' if gap == 1 else 's'} after you graduate.")
+            after = f"{gap} day{'' if gap == 1 else 's'} after" if gap else "the same day"
+            warnings.append(f"Tight: your degree is needed by {day.day} {day:%b %Y}, {after} you graduate.")
         warnings += _near_miss(rounds, profile.graduation_date, need, today, needed, counted, chosen)
 
     for r in rules:
@@ -684,7 +685,7 @@ def _next_step(result: dict, rules: list[Rule], profile: Profile) -> str:
     if gap := next((u for u in unknown.values() if u.note.startswith("Add your") or "to your profile" in u.note), None):
         return f"{gap.label}: {gap.note}"
     if other := next((u for u in unknown.values() if u.id != "round" and not u.note.startswith(NO_LIST)), None):
-        return f"Open the official page and look for: {other.label[0].lower() + other.label[1:]}. {other.note}"
+        return f"Open the official page and check this: {other.label}. {other.note}"
     if any(u.note.startswith(NO_LIST) for u in unknown.values()):
         return "Open the official page and read the full list of requirements. We could not find it."
     if r and r["projected"]:
