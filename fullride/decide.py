@@ -338,7 +338,7 @@ def decide(lead: dict, claims: list[dict], profile: Profile, home: dict, today: 
         day = need.day(chosen)
         gap = (day - profile.graduation_date).days if day else None
         if gap is not None and 0 <= gap <= config.TIGHT_DAYS:
-            warnings.append(f"Tight: your degree is needed by {day}, {gap} days after you graduate.")
+            warnings.append(f"Tight: your degree is needed by {day.day} {day:%b %Y}, {gap} day{'' if gap == 1 else 's'} after you graduate.")
         warnings += _near_miss(rounds, profile.graduation_date, need, today, needed, counted, chosen)
 
     for r in rules:

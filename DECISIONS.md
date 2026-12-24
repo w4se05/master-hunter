@@ -79,7 +79,10 @@ appear only in `evals/`.
 - **Progress events are read from the database**, not from memory. A reload or a second tab shows the same log.
 - **Judging one address you already know** exists only on the command line: `python -m fullride.pipeline URL`.
 - **The page is built from text nodes only.** There is no `innerHTML` anywhere, so page text cannot become markup.
-- **No linked fonts.** The design uses condensed fonts already on the computer, so nothing is loaded from outside.
+- **Colour marks where your CV and a page meet.** Something from your CV and the page's words about it get the same highlighter
+  colour. Everything else is ink on a plain page, so colour always means something. The one other use is the step you are on.
+- **Open questions come first.** On a scholarship page, rules that pass and long lists are folded away. Nothing is removed.
+- **No linked fonts.** The design uses the computer's own system font, so nothing is loaded from outside.
 
 ## Evaluation
 

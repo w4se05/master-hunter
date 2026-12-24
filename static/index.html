@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="session-token" content="{{token}}">
 <title>Fullride</title>
@@ -12,14 +12,15 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="band">
-  <a class="brand" href="#/">Fullride</a>
+<header class="side">
+  <a class="brand" href="#/"><mark class="pen0">Full</mark>ride</a>
   <nav aria-label="Main">
-    <a href="#/">Search</a>
-    <a href="#/results">Results</a>
-    <a href="#/tracked">Tracked</a>
-    <a href="#/profile">Profile</a>
+    <a href="#/" data-icon="search">Search</a>
+    <a href="#/results" data-icon="list">Results</a>
+    <a href="#/tracked" data-icon="bookmark">Tracked</a>
+    <a href="#/profile" data-icon="user">Profile</a>
   </nav>
+  <aside id="you" aria-label="Your profile"></aside>
 </header>
 <main id="main" tabindex="-1"><p class="quiet">Loading…</p></main>
 <p id="toast" role="status" aria-live="polite"></p>
