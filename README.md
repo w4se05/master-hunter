@@ -1,6 +1,11 @@
-# Fullride
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="static/brand/logo-on-dark.svg">
+    <img src="static/brand/logo.svg" alt="Fullride" height="56">
+  </picture>
+</h1>
 
-**Upload your CV. Get funded master's programmes that match you.**
+**Which funded master's can you actually enter?**
 
 Fullride is a free app that runs on your own computer. It reads your CV, searches the live web for fully funded master's
 programmes, and shows which ones fit you and which ones you can really apply for. Every rule it shows comes with the exact
@@ -9,7 +14,7 @@ words from the page it read, so you can check it yourself.
 > **Always read the official page before you apply.** An AI does the reading, and it can be wrong or miss things.
 > Fullride never applies for you and never sends anything to a university.
 
-![The start page asks for your CV](docs/start.jpg)
+![The start page. On the right it asks for your CV](docs/start.jpg)
 
 **On this page:** [What you need](#what-you-need) · [Install](#install-step-by-step) · [Use it](#how-to-use-it) ·
 [Read the results](#what-the-results-mean) · [Use another AI](#use-another-ai) · [Privacy](#your-privacy) ·
@@ -71,9 +76,13 @@ To stop, close that window. To start again another day, repeat only step 4.
    wrong or missing, correct it there.
 4. **Choose how far to look.** *Quick* takes about 10 minutes and is a first look. *Deep* looks much further and can take
    more than an hour. Start with Quick.
-5. **Press Find my scholarships.** You can watch what it does. **Stop** keeps everything it found so far.
-6. **Open a result.** You see why it fits, which rules you pass, the dates, the documents and what to do next.
-   **Track this** keeps it on your own list, and you can export the dates to your calendar.
+5. **Press Start the search.** You can watch what it does. **Stop and keep results** keeps everything it found so far.
+6. **Read the results.** One line per programme. **Why** opens the reasons below it, and **Compare** sets up to four
+   programmes side by side. Open the name for the full record: every rule with its quote, the dates and the documents.
+7. **Track this** keeps a programme on your own list, with your status, next action and notes. You can export the dates to
+   your calendar.
+
+**Night** at the top right switches to a dark page. Your browser remembers it.
 
 When your CV changes, choose the newer one on the start page and search again.
 
@@ -100,7 +109,7 @@ suggests some that suit you. Ask the university whether the scholarship can be u
 
 **Projected** means the date is copied from an earlier round. It is a guess, not a confirmed deadline.
 
-Fullride cannot find everything. Some sites block automated visits. Those are listed under "Couldn't read", so you
+Fullride cannot find everything. Some sites block automated visits. Those are listed under "Page could not be read", so you
 can open them yourself.
 
 ## Use another AI
@@ -181,7 +190,8 @@ folder.
 - Live evaluation, uses your AI plan: `python -m evals.run`.
 - Judge one official page from the command line: `python -m fullride.pipeline <address>`.
 - All limits are in `fullride/config.py`. All AI calls are in `fullride/ask.py`.
-- Why things are the way they are: [DECISIONS.md](DECISIONS.md).
+- The screens are in `static/screens`, one file each. What they share is in `static/ui.js` and `static/forms.js`.
+- Why things are the way they are: [DECISIONS.md](DECISIONS.md). Logo, colours and type: [docs/brand.md](docs/brand.md).
 - **No scholarship names in the code.** Every search starts from the live web. A test checks this.
 
 ## License
