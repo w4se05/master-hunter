@@ -23,7 +23,7 @@ function link(url, text) { // only http and https addresses become links
 async function api(path, method = "GET", body) {
   let reply;
   try {
-    reply = await fetch(`/api${path}`, { method, body: body && JSON.stringify(body),
+    reply = await fetch(`/api${path}`, { method, body: body instanceof Blob ? body : body && JSON.stringify(body),
       headers: { "X-Session-Token": token, ...(body && { "Content-Type": "application/json" }) } });
   } catch {
     throw new Error("Fullride is not running. Start it again with: python run.py");
@@ -68,14 +68,16 @@ async function searchScreen() {
   const last = runs[0];
   const parts = [h("h1", {}, "Find a master's degree someone else pays for")];
   if (!profile) {
-    parts.push(h("p", {}, "Tell Fullride when you graduate and what you want to study. It then searches the live web and shows ",
-      "which scholarships you can enter, with the words that prove it."),
-    h("div", { class: "row" }, h("a", { class: "button", href: "#/profile" }, "Fill in your profile")));
+    parts.push(h("p", {}, "Give Fullride your CV, or fill in a short form. It then searches the live web for funded programmes that suit you, ",
+      "and shows which ones you can enter, with the words that prove it."),
+    h("div", { class: "row" }, h("a", { class: "button", href: "#/profile" }, "Set up your profile")));
     return parts;
   }
   if (!engine) parts.push(notice("bad", h("p", {}, "Claude Code is not installed, so searching cannot work yet. Install it from ",
     link("https://claude.com/claude-code", "claude.com/claude-code"), ", run ", h("code", {}, "claude"), " once to log in, then reload.")));
   if (last?.status === "running") return [...parts, progress(last)];
+  if (!profile.background) parts.push(notice("", h("p", {}, "Results can be matched to you only by field of study so far. ",
+    h("a", { href: "#/profile" }, "Add your CV or background"), " to match them to your skills, projects and interests.")));
   if (last && last.status !== "done") parts.push(notice("bad",
     h("p", {}, h("b", {}, "The last search did not finish. "), last.stop_reason),
     h("div", { class: "row" },
@@ -132,7 +134,8 @@ function progress(run) {
 
 // ---------- results ----------
 
-const filters = { verdict: "", country: "" };
+const filters = { fit: "", verdict: "", country: "" };
+const FIT_WORD = { strong: "Strong fit", good: "Good fit", open: "You pick the programme", unclear: "Fit unclear", weak: "Weak fit" };
 
 async function resultsScreen(id) {
   if (!id) {
@@ -143,8 +146,8 @@ async function resultsScreen(id) {
   }
   const { run, results, coverage, previous, not_found_this_time: gone } = await api(`/runs/${id}`);
   const read = results.filter((r) => r.verdict), unread = results.filter((r) => !r.verdict && r.error);
-  const parts = [h("h1", {}, "What you can enter"), h("p", { class: "quiet" },
-    `From the ${run.mode} search of ${moment(run.started)}. Dates and rules were read from the web then.`)];
+  const parts = [h("h1", {}, "Programmes that fit you"), h("p", { class: "quiet" },
+    `Best personal fit first; what you cannot enter comes last. From the ${run.mode} search of ${moment(run.started)}. Dates and rules were read from the web then.`)];
   if (run.status === "running") parts.push(notice("", h("p", {}, "This search is still running. ", h("a", { href: "#/" }, "Watch it"))));
   else if (run.status !== "done") parts.push(notice("bad",
     h("p", {}, h("b", {}, run.status === "stopped" ? "You stopped this search." : "This search did not finish. "), run.status !== "stopped" && run.stop_reason,
@@ -159,16 +162,16 @@ async function resultsScreen(id) {
   const list = h("ul", { class: "board" }), shown = h("p", { class: "quiet small", role: "status" });
   const pick = (name, label, options) => h("label", {}, h("span", { class: "small" }, label), h("select", {
     onchange: (e) => { filters[name] = e.target.value; draw(); } }, h("option", { value: "" }, "All"),
-  options.map((o) => h("option", { value: o, selected: filters[name] === o }, o))));
+  options.map((o) => h("option", { value: o, selected: filters[name] === o }, FIT_WORD[o] ?? o))));
   const draw = () => {
-    const visible = read.filter((r) => (!filters.verdict || r.verdict === filters.verdict)
+    const visible = read.filter((r) => (!filters.fit || r.fit?.level === filters.fit) && (!filters.verdict || r.verdict === filters.verdict)
       && (!filters.country || (r.country ?? "").includes(filters.country)));
     shown.textContent = `Showing ${visible.length} of ${read.length}.`;
     list.replaceChildren(...visible.map(resultRow));
   };
   if (!countries.includes(filters.country)) filters.country = "";
   if (read.length) {
-    parts.push(h("div", { class: "filters" }, pick("verdict", "Verdict", Object.keys(counts)), pick("country", "Country", countries)), shown, list);
+    parts.push(h("div", { class: "filters" }, pick("fit", "Personal fit", Object.keys(FIT_WORD)), pick("verdict", "Verdict", Object.keys(counts)), pick("country", "Country", countries)), shown, list);
     draw();
   } else {
     parts.push(notice("", h("p", {}, run.status === "running" ? "Nothing has been read yet. The first results take a few minutes."
@@ -197,6 +200,7 @@ function resultRow(r) {
     : [h("b", {}, "No date"), h("span", {}, "not found")]),
   h("div", { class: "what" }, h("h3", {}, h("a", { href: `#/lead/${r.id}` }, r.name)),
     h("p", { class: "small" }, [r.country, r.money].filter(Boolean).join(". ")),
+    r.fit && h("p", { class: "small" }, h("b", {}, `${FIT_WORD[r.fit.level]}. `), r.fit.why),
     h("p", { class: "small quiet" }, r.change && h("span", { class: "change" }, `${r.change}. `), r.why, r.old_intake && " Its page describes an older intake.")),
   h("span", { class: `verdict v-${r.verdict}` }, r.verdict));
 }
@@ -249,7 +253,11 @@ async function leadScreen(id) {
       ["Opens", round?.opens && `${day(round.opens)}${round.projected ? " (Projected)" : ""}`],
       ["Studies start", round?.start && `${day(round.start)}${round.projected ? " (Projected)" : ""}`], ["Last checked", moment(r.checked)]]));
   if (r.conflicts.length) parts.push(h("h2", {}, "The pages disagree"), r.conflicts.map((c) => notice("bad", h("p", {}, h("b", {}, c.label)), c.evidence.map(quote))));
-  parts.push(h("h2", {}, "Does it fit you?"), h("ul", { class: "rules" }, r.rules.map((rule) => h("li", {},
+  if (r.fit) parts.push(h("h2", {}, "Does it suit you?"), h("p", {}, h("b", {}, `${FIT_WORD[r.fit.level]}. `), r.fit.why),
+    h("ul", { class: "rules" }, r.fit.points.map((p) => h("li", {}, h("span", { class: "state s-pass" }, "You"), h("div", {}, h("h3", {}, p.yours), quote(p))))),
+    r.fit.gap && h("p", {}, h("b", {}, "What may be missing: "), r.fit.gap),
+    h("p", { class: "small quiet" }, "This is the AI's opinion about the content. It does not change the verdict."));
+  parts.push(h("h2", {}, "Can you apply?"), h("ul", { class: "rules" }, r.rules.map((rule) => h("li", {},
     h("span", { class: `state s-${rule.status}` }, STATE_WORD[rule.status]),
     h("div", {}, h("h3", {}, rule.label), h("div", {}, rule.note), rule.evidence.map(quote))))));
   if (round) parts.push(h("h2", {}, "Steps and dates"), round.projected && h("p", {}, "These dates repeat the last known round. They are Projected, not confirmed."),
@@ -299,6 +307,38 @@ async function trackedScreen() {
 
 const field = (label, input, hint) => h("label", { class: "field" }, h("span", {}, label), hint && h("small", {}, hint), input);
 
+const listed = { fields: (v) => v.join(", "), lived: (v) => v.map((s) => `${s.country} ${s.months}`).join(", ") };
+
+function cvBox(form) {
+  const text = h("textarea", { name: "cv", rows: 8 }), told = h("div", { role: "status", tabindex: -1 });
+  const file = h("input", { type: "file", accept: ".pdf,.txt", onchange: async () => {
+    if (!file.files[0]) return;
+    told.replaceChildren("Reading the file…");
+    try { text.value = (await api("/cv/text", "POST", file.files[0])).text; told.replaceChildren("Check the text below, then press the button."); }
+    catch (error) { told.replaceChildren(notice("bad", h("p", {}, error.message))); }
+  } });
+  return h("section", {}, h("h2", {}, "Start from your CV"),
+    h("p", {}, "Fullride reads your CV and fills in the form below. Nothing is saved until you press Save profile."),
+    field("CV file", file, "PDF or text file. It is opened on this computer and not kept"),
+    field("CV text", text, "Or paste it here. This text is sent to Claude when you press the button. Fullride takes out your email, phone, "
+      + "links, birth date and, if it is on the first line, your name. Delete anything else you do not want to send"),
+    h("div", { class: "row" }, h("button", { onclick: act(async (b) => {
+      if (text.value.trim().length < 100) throw new Error("Choose your CV file or paste its text first.");
+      b.textContent = "Reading your CV, about half a minute…";
+      try {
+        const { work_note: note, ...found } = await api("/cv/read", "POST", { text: text.value });
+        const names = Object.keys(found).filter((n) => form.elements[n]);
+        for (const n of names) form.elements[n].value = listed[n]?.(found[n]) ?? found[n];
+        const label = (n) => form.elements[n].closest("label").querySelector("span").textContent;
+        const needed = ["graduation_date", "fields"].filter((n) => !form.elements[n].value);
+        told.replaceChildren(notice("good", h("p", {}, h("b", {}, "Filled in: "), `${names.map(label).join(", ")}. `, "Check each one, then save."),
+          note && h("p", {}, h("b", {}, "Work hours are an estimate: "), note),
+          needed.length > 0 && h("p", {}, h("b", {}, "Still needed from you: "), `${needed.map(label).join(", ")}.`)));
+        told.focus();
+      } finally { b.textContent = "Fill in the form from my CV"; }
+    }) }, "Fill in the form from my CV")), told);
+}
+
 async function profileScreen() {
   const { profile } = await api("/state"), p = profile ?? { masters_only: true, full_funding_only: true, english_only: true };
   const text = (name, label, hint, props) => field(label, h("input", { name, value: p[name] ?? "", autocomplete: "off", ...props }), hint);
@@ -313,10 +353,12 @@ async function profileScreen() {
     h("div", { class: "pair" }, text("nationality", "Nationality", "The country, for example Kenya"),
       text("birth_date", "Birth date", "Only used on this computer, never sent to the AI", { type: "date" }),
       field("Countries you lived in", h("input", { name: "lived", value: (p.lived ?? []).map((s) => `${s.country} ${s.months}`).join(", ") }), "Country and months, for example: Chile 6, Peru 12")),
-    h("h2", {}, "Studies"), h("div", { class: "pair" }, text("degree", "Degree"), text("university", "University", "Never sent to the AI"), text("degree_country", "Country where the degree is issued"),
+    h("h2", {}, "Studies"), h("div", { class: "pair" }, text("degree", "Degree"), text("university", "University", "Not sent during a search"), text("degree_country", "Country where the degree is issued"),
       number("grade", "Grade"), number("grade_scale", "Best possible grade on that scale", "For example 4 or 10"), number("class_rank_percent", "Class rank", "Top how many percent, for example 10"),
       text("english_test", "English test", "For example IELTS"), number("english_score", "English score"), number("work_hours", "Full-time work hours before graduation", "One year is about 1,920 hours. Write 0 if none")),
-    h("h2", {}, "What to look for"), tick("masters_only", "Master's only"), tick("full_funding_only", "Tuition and living costs paid for the whole degree"), tick("english_only", "Taught in English only"),
+    h("h2", {}, "What you bring"), field("Background", h("textarea", { name: "background", rows: 9, maxlength: 4000, value: p.background ?? "" }),
+      "Skills, projects, courses and interests. Programmes are matched to this, so say what you want to do next. Sent to Claude during a search"),
+    h("h2", {}, "What to look for"), tick("masters_only", "Master's only"), tick("full_funding_only", "Tuition and living costs paid for the whole degree. A small or symbolic fee is fine"), tick("english_only", "Taught in English only"),
     h("div", { class: "pair" }, list("preferred_countries", "Preferred countries", "Separate with commas"), list("excluded_countries", "Excluded countries", "Separate with commas")),
     problem, h("div", { class: "row" }, h("button", { class: "go", onclick: act(async () => {
       form.querySelectorAll("[aria-invalid]").forEach((n) => n.removeAttribute("aria-invalid"));
@@ -332,7 +374,7 @@ async function profileScreen() {
         form.elements[names[0]]?.focus();
       }
     }) }, "Save profile")));
-  return [h("h1", {}, "Profile"), form];
+  return [h("h1", {}, "Profile"), cvBox(form), form];
 }
 
 function readProfile(form) {

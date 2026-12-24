@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import calendar_file, config, db, pipeline, profile
+from . import ask, calendar_file, config, cv, db, net, pipeline, profile
 from .profile import Profile
 
 TOKEN = secrets.token_urlsafe(32)
@@ -69,6 +69,40 @@ def state() -> dict:
 def save_profile(new: Profile) -> dict:
     profile.save(new)
     return {"saved": True}
+
+
+@app.post("/api/cv/text")
+async def cv_text(request: Request) -> dict:
+    """Read the file on this computer only. The user sees this text before anything is sent to the AI."""
+    body = b""
+    async for part in request.stream():
+        body += part
+        if len(body) > config.CV_MAX_BYTES:
+            raise HTTPException(413, "This file is larger than 5 MB.")
+    try:
+        text = await asyncio.to_thread(cv.text_of, body)
+    except net.FetchError as error:
+        raise HTTPException(400, str(error))
+    except UnicodeDecodeError:
+        raise HTTPException(400, "This is not a PDF or a text file. Save your CV as a PDF, or paste its text.")
+    if len(text) < 100:
+        raise HTTPException(400, "This file has almost no readable text. It may be a scan. Paste the text instead.")
+    return {"text": text}
+
+
+class CvText(BaseModel):
+    text: str = Field(min_length=100, max_length=4 * config.CV_MAX_CHARS)
+
+
+@app.post("/api/cv/read")
+def cv_read(body: CvText) -> dict:
+    if pipeline.active():
+        raise HTTPException(409, "Wait until the search has finished, then read your CV.")
+    ask.reset()
+    try:
+        return cv.suggest(body.text)
+    except ask.AskError as error:
+        raise HTTPException(502, str(error))
 
 
 # ---------- searching ----------
@@ -134,14 +168,17 @@ def show_run(run_id: int) -> dict:
 
 
 def _results(run_id: int) -> list[dict]:
+    """Best personal fit first, then the firmest verdict, then the nearest date. What you cannot enter comes last."""
     order = {"Match": 0, "Check": 1, "Later": 2, "No": 3, None: 4}
+    fits = {"strong": 0, "good": 1, "open": 2, "unclear": 3, None: 3, "weak": 4}
     items = []
     for lead in db.rows("SELECT id, key, name, funder, country, url, stage, error, result FROM leads WHERE run_id = ?", run_id):
         result = db.loads(lead.pop("result"))
         lead["round"] = result and _fresh(result["round"])
         lead |= {name: result and result[name] for name in ("verdict", "why", "money", "warnings", "old_intake")}
+        lead["fit"] = result and result.get("fit")  # results saved by an older version have none
         items.append(lead)
-    return sorted(items, key=lambda i: (order[i["verdict"]], (i["round"] or {}).get("deadline") or "9999", i["name"]))
+    return sorted(items, key=lambda i: (order[i["verdict"]] > 2, fits[(i["fit"] or {}).get("level")], order[i["verdict"]], (i["round"] or {}).get("deadline") or "9999", i["name"]))
 
 
 def _fresh(r: dict | None) -> dict | None:

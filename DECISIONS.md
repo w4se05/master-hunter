@@ -16,10 +16,24 @@ appear only in `evals/`.
 - **Windows `.cmd` installs** of the CLI are started through their `node` script, so no shell is involved. This path
   is written but was not tested: the test machine has the `.exe`.
 
+## CV and personal fit
+
+- **The CV only fills in the form.** The user checks every value and saves it. A grade or score that is not in the CV text is
+  dropped. Work hours are estimated from job dates, and the form says so.
+- **The user sees the text before it is sent.** Removing personal details automatically is best effort: a name that is not on
+  the first line stays in. PDF and plain text only; Word files and scans get a clear message.
+- **Fit and verdict are separate.** The verdict is worked out by Python from quotes. The fit is the AI's opinion of the
+  content. Each reason needs a real quote from the page and words that are in the profile, or it is dropped. "Strong" needs two.
+- **Results are sorted by fit, then verdict, then date.** What the user cannot enter always comes last.
+- **The background is not sent in calls that can reach the web.** Only the search words that were planned from it are.
+- **A small or symbolic fee is accepted**: registration, administration or a semester contribution, up to about 1,000 euros
+  a year (`SMALL_FEE_MAX`). A percentage or a larger amount still counts as unpaid tuition.
+
 ## Reading pages
 
 - **selectolax, not trafilatura.** Trafilatura removes tables and side boxes, and that is where deadlines often are.
-- **Links are chosen by topic**: money first, then who can apply, dates and how to apply. Menu links count less. PDFs count.
+- **Links are chosen by topic**: money first, then who can apply, dates and how to apply. One more page is
+  about what is taught, for the personal fit. Menu links count less. PDFs count.
 - **Deep mode reads at most 150 leads.** It usually finds more. The rest are listed by name under "Found but not read",
   and each has a button to read it.
 - **The best fits are read first.** Before reading, the AI rates every lead from 0 to 3 against the profile, seeing only its
@@ -42,6 +56,8 @@ appear only in `evals/`.
 - **A No is read twice.** A quote can be real and still be misread, for example "all fields except medicine" taken as
   "only medicine". So a second, independent call sees the text around each quote. If it disagrees, the rule becomes
   Unknown and the scholarship stays visible as Check. It can never turn into a Match this way.
+- **Work experience that delays the round is read twice too.** Some pages ask for years of work only from people without the
+  usual degree. A separate call asks who the condition applies to, and is told nothing about the user.
 - **Silence is not a pass.** "The page does not mention an age limit" counts only if we read the official list of
   requirements and no page contains a telltale word such as "years of age". Otherwise the rule is Unknown.
 - **"Enough to live on" is measured.** The stipend is compared with an official monthly living cost found live, with

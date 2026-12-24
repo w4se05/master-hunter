@@ -269,3 +269,8 @@ def test_telltale_words_stop_silence_from_passing():
     rule = next(r for r in result["rules"] if r["id"] == "other_language")
     assert rule["status"] == "unknown" and "language training" in rule["evidence"][0]["quote"]
     assert status(result, "work") == "pass" and result["verdict"] == "Check"
+
+
+def test_a_small_fee_is_accepted_and_shown():
+    result = run(without("tuition") + [claim("tuition", "small_fee")])
+    assert result["verdict"] == "Match" and "small fee" in result["money"] and "small fee" in result["warnings"][0]

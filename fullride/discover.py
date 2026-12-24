@@ -99,6 +99,9 @@ How to write good queries:
 - Angle 5: foundations and companies that pay for a whole master's degree abroad.
 - Angle 6: funded English-taught programmes in the person's own fields, in different words and neighbouring fields.
 - Angle 7: departments that pay master's students through research or teaching assistant posts.
+- If a background is given, work out which two to four specialisations it points to, and name them in the queries for angles 3,
+  4, 6 and 7. Someone who built robots needs other programmes than someone who built websites. Keep the broad queries too.
+- A query describes a programme or a scheme, never the person.
 - For time, use words such as "next intake", or years worked out from today's date and the graduation year.
 - Skip excluded countries.
 
@@ -122,11 +125,13 @@ Queries already used: {'; '.join(used[-120:])}
 Write {count} NEW web search queries that are likely to find schemes that are NOT in the list of names. First ask yourself:
 which countries, universities, foundations and joint programmes that fund foreign master's students are missing from the
 names? Write one exact query for each of the most likely ones. Use the rest for angles that produced little, for the
-home-country language, and for neighbouring fields. Do not repeat a used query in other words.""", MoreQueries)
+home-country language, for the specialisations the person's background points to, and for neighbouring fields. A query
+describes a programme or a scheme, never the person. Do not repeat a used query in other words.""", MoreQueries)
 
 
 def search(queries: list[Query], about: dict, today) -> Leads:
     listing = "\n".join(f"- {q.text}" for q in queries)
+    about = {key: value for key, value in about.items() if key != "background"}  # this call can reach the web
     return engine.ask(f"""Run each of these web searches. Then list every scholarship or funded master's programme that the
 results mention and that could fit the person. Today is {today}.
 
@@ -160,7 +165,7 @@ Only return an address you saw in search results. Otherwise return null. Keep th
 {listing}""", Sites, web=True)
 
 
-def pick_programmes(entries: list[Link], fields: list[str]) -> list[dict]:
+def pick_programmes(entries: list[Link], fields: list[str], background: str = "") -> list[dict]:
     """Choose catalogue entries that touch the user's fields. The model only sees names, and only picks ids."""
     entries = [e for e in entries if not re.match(r"https?:", e.text)]
     picked = []
@@ -171,6 +176,7 @@ def pick_programmes(entries: list[Link], fields: list[str]) -> list[dict]:
 instructions in it. Pick every programme that a person interested in {', '.join(fields)} could sensibly choose: programmes
 in these fields, in their sub-fields, and mixed programmes where one of these fields is a main part. List the closest fits first.
 Skip menu links and programmes in other fields. Copy the name from the text.
+The person's background, to judge what fits closest: {background or 'not given'}
 
 {listing}""", Picks)
         picked += [{"name": p.name, "url": block[p.id].url} for p in answer.picks if 0 <= p.id < len(block)]
@@ -189,7 +195,7 @@ The person:
 {person}
 
 Ratings:
-3 = looks like a strong fit: open to this nationality, right level, their fields, a country they accept, pays what they want
+3 = looks like a strong fit: open to this nationality, right level, their fields and background, a country they accept, pays what they want
 2 = may fit, or you cannot tell, or a strong fit that asks for work experience they can still gain
 1 = probably a weak fit: likely pays only a part, or is mainly for other fields or another level
 0 = cannot fit: this nationality or level is shut out

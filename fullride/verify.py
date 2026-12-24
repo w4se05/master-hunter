@@ -4,10 +4,11 @@ import unicodedata
 from datetime import date
 from urllib.parse import urlsplit
 
+from . import config
 from .net import site_of
 
 ENUMS = {
-    "tuition": {"full", "partial", "none"},
+    "tuition": {"full", "small_fee", "partial", "none"},
     "living": {"covered", "partial", "none"},
     "whole_degree": {"yes", "no"},
     "teaching_language": {"english", "choice", "other"},
@@ -121,11 +122,29 @@ def _numeric_date(text: str, year: int | None, month: int, day: int) -> bool:
     return False
 
 
+def names_it(claimed: str, text: str) -> bool:
+    """Does the text contain at least half of the claimed words?"""
+    words = {word for word in re.findall(r"[^\W\d_]{4,}", plain(claimed)) if word != "master"}
+    return bool(words) and sum(word in plain(text) for word in words) * 2 >= len(words)
+
+
+MONEY = r"€|\$|£|\b(?:eur|euros?|usd|gbp|chf|aud|cad)\b"
+
+
+def small_fee(quote: str) -> bool:
+    """A share of the tuition, or an amount above the limit, is not a small fee whatever the model says."""
+    text = fold(quote)
+    amounts = " ".join(a or b for a, b in re.findall(rf"(?:{MONEY})\s*(\d[\d.,']*)|(\d[\d.,']*)\s*(?:{MONEY})", text))
+    return not re.search(r"%|per ?cent|\bhalf\b|\bpart(ial|ially|ly)?\b", text) and max(numbers(amounts), default=0) <= config.SMALL_FEE_MAX
+
+
 def check_value(field: str, value: str | None, quote: str) -> str | None:
     """Return a clean value if the quote supports it, else None."""
     value = " ".join((value or "").split())
     low = value.lower()
     if not value or low in ("null", "unknown", "n/a", "not stated"):
+        return None
+    if field == "tuition" and low == "small_fee" and not small_fee(quote):
         return None
     if field in ENUMS:
         return low if low in ENUMS[field] else None
@@ -137,9 +156,7 @@ def check_value(field: str, value: str | None, quote: str) -> str | None:
         kind, _, listed = low.partition(":")
         if kind != "no":
             return value if kind in ("all", "yes") else None
-        words = {word for word in re.findall(r"[^\W\d_]{4,}", plain(listed)) if word != "master"}
-        shown = sum(word in plain(quote) for word in words)
-        return value if words and shown * 2 >= len(words) else None  # the quote must name the fields that shut the user out
+        return value if names_it(listed, quote) else None  # the quote must name the fields that shut the user out
     if field == "level":
         levels = [part for part in re.split(r"[,\s/]+", low) if part in LEVELS]
         return ",".join(sorted(set(levels))) or None

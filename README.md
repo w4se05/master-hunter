@@ -1,18 +1,21 @@
 # Fullride
 
-Finds fully funded, English-taught master's scholarships that you can really enter. Every search reads the live web from
-scratch, and every rule it shows comes with the exact words from an official page.
+Reads your CV and finds funded, English-taught master's programmes that fit you and that you can really enter. Every search
+reads the live web from scratch, and every rule it shows comes with the exact words from an official page.
 
 ## Setup
 
 1. Install [Python 3.11 or newer](https://www.python.org/downloads/).
 2. Install [Claude Code](https://claude.com/claude-code), then run `claude` once and log in.
 3. In this folder, run `python run.py`. The first start sets up its own environment and opens your browser.
-4. Fill in your profile and press **Search now**.
+4. On **Profile**, choose your CV, check what it filled in and save. Then press **Search now**.
 
 Searches use your Claude plan. No API key is needed. All caps are in `fullride/config.py`.
 
-## What the verdicts mean
+## What the results mean
+
+**Personal fit** says how well the content suits your skills, projects and interests: Strong, Good, Weak, You pick the
+programme, or Unclear. It is the AI's opinion, shown with quotes. The verdict says whether you can apply:
 
 | Verdict | Meaning |
 | --- | --- |
@@ -32,4 +35,7 @@ Searches use your Claude plan. No API key is needed. All caps are in `fullride/c
 
 Your profile, results and saved pages stay in `data/` on this computer. Delete that folder to start fresh; it does not
 change what the next search can find. During a search, your nationality, fields, degree, country preferences, graduation
-year and work hours are sent to Claude. Your birth date and university are not.
+year, work hours and background text are sent to Claude. Your birth date and university are not.
+
+When you read in a CV, its text is sent to Claude once, including your university. Fullride first removes email, phone, links,
+birth date and a name on the first line, and shows you the text so that you can delete more. The CV itself is not kept.

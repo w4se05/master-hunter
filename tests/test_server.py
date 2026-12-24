@@ -69,6 +69,14 @@ def test_changes_since_the_last_run(client):
     assert data["not_found_this_time"] == ["Delta"]
 
 
+def test_best_fit_comes_first_and_a_no_last(client):
+    run_id = add_run(("weak", "Match"), ("strong", "Later"), ("old", "Check"), ("no", "No"))
+    for key in ("weak", "strong", "no"):
+        fit = {"level": "strong" if key == "no" else key, "why": "", "points": [], "gap": None}
+        db.execute("UPDATE leads SET result = json_set(result, '$.fit', json(?)) WHERE key = ?", json.dumps(fit), key)
+    assert [r["key"] for r in client.get(f"/api/runs/{run_id}").json()["results"]] == ["strong", "old", "weak", "no"]
+
+
 def test_progress_stream_ends(client):
     run_id = add_run()
     db.execute("INSERT INTO events (run_id, at, text) VALUES (?, ?, 'Hello')", run_id, db.now())

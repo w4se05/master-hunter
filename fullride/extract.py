@@ -8,10 +8,13 @@ from pydantic import BaseModel, Field
 from . import ask as engine
 from . import config
 from .decide import HINTS
+from .verify import find_quote, names_it
 
 FIELDS = {
     "level": "degree levels this funding is for. value: comma list of bachelor, master, phd, other",
-    "tuition": "value: full, partial or none. full = all tuition is paid or waived",
+    "tuition": "value: full, small_fee, partial or none. full = all tuition is paid or waived. small_fee = all tuition is paid or waived "
+               "except a small or symbolic fee, such as registration, administration or a semester contribution, of at most about "
+               f"{config.SMALL_FEE_MAX} euros a year. partial = more than that is left to pay",
     "living": "living support. value: covered, partial or none. none = the page says there is no stipend, "
               "for example a fee waiver only. partial = the page itself says it is only a contribution",
     "living_amount": "the stipend for a master's student. value: number, currency code, period, e.g. '900 EUR month'. "
@@ -90,6 +93,24 @@ class Reading(BaseModel):
 
 class Readings(BaseModel):
     readings: list[Reading]
+
+
+class FitPoint(BaseModel):
+    yours: str = Field(description="one skill, project, course, job or interest of this person, in the words of their profile")
+    quote: str = Field(description="exact words from a page about what the programme teaches, researches or looks for")
+    source_url: str
+
+
+class PersonalFit(BaseModel):
+    level: Literal["strong", "good", "weak", "open", "unclear"]
+    why: str = Field(description="one or two short sentences to the person, using 'you'")
+    points: list[FitPoint]
+    gap: str | None = Field(description="the most important thing the programme expects and the profile does not show, or null")
+
+
+class WorkScope(BaseModel):
+    applies_to: Literal["every_applicant", "some_applicants"]
+    reason: str = Field(description="one short plain sentence for the student")
 
 
 class LivingCost(BaseModel):
@@ -198,25 +219,40 @@ not this year (closed, paused, last intake, no scholarships for this intake), tu
 wrong degree level, another language needed, nationality excluded.
 A first reading found no condition about: {', '.join(silent) or 'nothing'}. If the pages do state one, that is a missed_condition.
 Return a problem only when the page's own words clearly show it. quote: exact words, one unbroken piece.
-A date that has passed for an older intake is not a problem. If you find nothing, return an empty list.
+A small registration or administration fee is not a problem. A date that has passed for an older intake is not a problem. If you find nothing, return an empty list.
 
 {wrap(pages)}"""
     return engine.ask(prompt, Disproof)
 
 
+def around(evidence: dict, pages: list[dict]) -> dict:
+    """The part of the page around a quote."""
+    page = next((p["text"] for p in pages if p["url"] == evidence["url"]), "")
+    at = re.search(r"\s*".join(re.escape(word) for word in evidence["quote"].split()), page)
+    text = page[max(0, at.start() - 900):at.end() + 900] if at else evidence["quote"]
+    return {"url": evidence["url"], "title": "", "text": text}
+
+
+def who_needs_work(lead: dict, evidence: list[dict], pages: list[dict]) -> WorkScope:
+    """A page may ask for years of work only from people without the usual degree. That must not delay everyone else."""
+    return engine.ask(f"""The page of "{lead['name']}" mentions work experience: {evidence[0]['value']}.
+It is based on the words: {evidence[0]['quote']}
+Who needs this work experience, according to the passage?
+- every_applicant: it is a normal condition that all applicants must meet
+- some_applicants: it is only for an exception or another way in, such as people without the usual degree, or it is a
+  preference, or it belongs to another scholarship or level
+
+{wrap([around(e, pages) for e in evidence])}""", WorkScope)
+
+
 def confirm_no(lead: dict, failed: list[dict], pages: list[dict], nationality: str, fields: list[str], today) -> Readings:
     """A quote can be real and still be misread. Ask again, with the text around each quote."""
-    text = {p["url"]: p["text"] for p in pages}
     findings, passages = [], []
     for rule in failed:
         findings.append(f"- rule: {rule['id']}. Finding: {rule['note']}")
         for e in rule["evidence"]:
-            page = text.get(e["url"], "")
-            words = r"\s*".join(re.escape(word) for word in e["quote"].split())
-            at = re.search(words, page)
-            around = page[max(0, at.start() - 900):at.end() + 900] if at else e["quote"]
             findings.append(f"  based on the words: {e['quote']}")
-            passages.append({"url": e["url"], "title": "", "text": around})
+            passages.append(around(e, pages))
     prompt = f"""A first reading ruled out "{lead['name']}" for a master's student. The student is a citizen of
 {nationality or 'an unknown country'}, is interested in {', '.join(fields)} and wants an English-taught, fully paid degree. Today is {today}.
 Check each finding below against the passages. Return one reading per rule: holds = true only if the page's words clearly
@@ -225,7 +261,8 @@ rule this student out. Set holds = false if the first reading misunderstood them
 - the condition belongs to one track, university, option or degree level, and the student can choose another
 - the words state a normal or maximum length that is long enough for a whole master's degree
 - the condition is optional, or only applies to some applicants
-Money is strict. The student needs all tuition and enough to live on, for the whole degree. If the best this scheme offers is
+Money is strict. The student needs all tuition and enough to live on, for the whole degree. Only a small or symbolic fee, up to
+about {config.SMALL_FEE_MAX} euros a year, may be left to pay: a finding that rests on such a fee alone does not hold. If the best this scheme offers is
 a fee waiver, a discount, one year, or a contribution that the page itself says is not enough, the finding holds.
 
 Findings:
@@ -233,6 +270,36 @@ Findings:
 
 {wrap(passages)}"""
     return engine.ask(prompt, Readings)
+
+
+def personal_fit(lead: dict, pages: list[dict], about: dict) -> dict:
+    """How well the programme's content suits this person. An opinion, so it never changes the verdict."""
+    person = "\n".join(f"- {key}: {about[key]}" for key in ("fields of interest", "current degree", "background"))
+    fit = engine.ask(f"""Would the programme behind "{lead['name']}" suit this person? Judge only the content: what it teaches or
+researches and whom it looks for. Leave out money, dates, nationality and other formal rules; those are checked elsewhere.
+
+The person:
+{person}
+
+- strong: the programme's main topics match what this person has done and wants. Needs at least two points
+- good: it is in their field and matches part of their background
+- weak: it is mainly about something else, or expects a background they do not have
+- open: this is a scholarship for many programmes, so the person chooses the programme
+- unclear: the pages do not say enough about the content
+points: up to 4 places where the profile and a page meet. Each quote is one unbroken piece of 4 to 30 words, copied exactly.
+Be honest. Do not flatter, and do not invent skills that the profile does not name.
+
+{wrap(pages)}""", PersonalFit).model_dump()
+    known = " ".join(map(str, about.values()))
+    fit["points"] = [{**p, "url": page["url"], "official": page["official"]} for p in fit["points"]
+                     if (page := find_quote(p["quote"], pages, p["source_url"])) and names_it(p["yours"], known)]
+    if fit["level"] in ("open", "unclear"):  # nothing about content to compare with, so any point would be far-fetched
+        fit |= {"points": [], "gap": None}
+    if fit["level"] == "strong" and len(fit["points"]) < 2:
+        fit["level"] = "good"
+    if fit["level"] == "good" and not fit["points"]:
+        fit |= {"level": "unclear", "why": "The pages we read do not show clearly how this matches your background."}
+    return fit
 
 
 def find_living_cost(country: str, currency: str) -> LivingCost:

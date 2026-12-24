@@ -208,14 +208,16 @@ def fetch(url: str) -> Page:
     raise FetchError("The page redirects too many times.")
 
 
+def pdf_text(body: bytes) -> str:
+    try:
+        return "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(body)).pages[:config.PDF_MAX_PAGES])
+    except Exception as error:  # pypdf raises many kinds of error on damaged files
+        raise FetchError(f"The PDF could not be read ({type(error).__name__}).")
+
+
 def read(url: str, content_type: str, body: bytes) -> Page:
     if body[:5] == b"%PDF-":
-        try:
-            pdf = PdfReader(io.BytesIO(body))
-            text = "\n".join(p.extract_text() or "" for p in pdf.pages[:config.PDF_MAX_PAGES])
-        except Exception as error:  # pypdf raises many kinds of error on damaged files
-            raise FetchError(f"The PDF could not be read ({type(error).__name__}).")
-        return Page(url, urlsplit(url).path.rsplit("/", 1)[-1], tidy(text))
+        return Page(url, urlsplit(url).path.rsplit("/", 1)[-1], tidy(pdf_text(body)))
     if "html" not in content_type and b"<html" not in body[:2000].lower():
         raise FetchError("The file is not a web page or a PDF.")
     charset = re.search(rb"charset=[\"']?([\w-]+)", content_type.encode() + b" " + body[:3000], re.I)
@@ -274,9 +276,12 @@ def site_of(url: str) -> str:
 
 TOPICS = {  # what a result needs answered, and the words sites use in links about it
     "who": r"eligib|who can|requirement|criteria|condition|rules|regulation|qualif|(work|professional) experience|candidate profile",
-    "money": r"cover|benefit|scholarship|funding|financ|stipend|tuition|\bfees?\b|value|allowance",
+    "money": r"\bcover|benefit|scholarship|funding|financ|stipend|tuition|\bfees?\b|value|allowance",
     "dates": r"deadline|\bdates?\b|calendar|timeline|when to|schedule|\bcall\b|open now",
     "how": r"how to apply|application|admission|guideline|faq|questions|\bapply\b"}
+FEES = r"\bcover|benefit|fund|financ|stipend|tuition|\bfees?\b|allowance"
+CONTENT = {  # what is taught: it only matters for the personal fit, so it never takes a place from the topics above
+    "content": r"curricul|\bcourses?\b|\bmodules?\b|syllabus|structure|study plan|speciali[sz]ation|research areas|learning outcomes"}
 USELESS = re.compile(r"log ?in|sign ?in|register|subscri|news|press|webinar|visiting|alumni|bachelor|undergrad|ph ?d\b|doctora|postdoc|"
                      r"privacy|cookie|contact|share|facebook|twitter|linkedin|whatsapp|skip to|sitemap|"
                      r"\.(jpg|png|zip|docx?|xlsx?|mp4)$", re.I)
@@ -296,14 +301,19 @@ def language_of(url: str) -> str | None:
     return next((p.lower() for p in urlsplit(url).path.split("/") if re.fullmatch(r"[a-z]{2}(-[a-z]{2})?", p, re.I)), None)
 
 
-def best_link(pages: list[Page], tried: set[str], names: frozenset[str] = frozenset()) -> Link | None:
+def best_link(pages: list[Page], tried: set[str], names: frozenset[str] = frozenset(), wanted: dict = TOPICS) -> Link | None:
     """The most useful unread link on the pages read so far.
 
     Topics nobody has covered yet, links in the text rather than in menus, and links that name the scholarship come first.
     """
     first, best, best_score = pages[0], None, 0
-    covered = {topic for page in pages for topic, words in TOPICS.items()
-               if re.search(words, link_words(Link(page.url, page.title)))}
+    covered = set()
+    for page in pages:
+        words = link_words(Link(page.url, page.title))
+        about = {topic for topic, pattern in wanted.items() if re.search(pattern, words)}
+        if len(about) > 1 and not re.search(FEES, words):  # "Who can apply for the X scholarship" says nothing about money
+            about.discard("money")
+        covered |= about
     home = [part for part in urlsplit(first.url).path.split("/") if part]
     names = {name for name in names if name not in urlsplit(first.url).netloc}  # on its own site every link has the name
     for link in (link for page in pages for link in page.links):
@@ -312,7 +322,7 @@ def best_link(pages: list[Page], tried: set[str], names: frozenset[str] = frozen
             continue
         if {language_of(first.url), language_of(link.url)} >= {"en"} and language_of(link.url) not in ("en", None):
             continue  # the same page in another language
-        topics = [topic for topic, pattern in TOPICS.items() if re.search(pattern, words)]
+        topics = [topic for topic, pattern in wanted.items() if re.search(pattern, words)]
         if not topics:
             continue
         near = 0  # a page in the same folder is more likely to be about the same scholarship

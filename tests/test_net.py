@@ -114,6 +114,22 @@ def test_best_link_prefers_the_money_page_over_a_page_that_only_names_the_progra
     assert net.best_link([home], {net.same_page(home.url)}, frozenset({"award"})).url.endswith("/fees")
 
 
+def test_course_content_never_takes_the_place_of_money():
+    links = [("/network", "Discover our network", False), ("/curriculum", "Curriculum and course content", False), ("/fees", "Tuition fees", True)]
+    home = net.Page("https://x.example/", "Home", "", [net.Link("https://x.example" + p, t, "", m) for p, t, m in links])
+    tried = {net.same_page(home.url)}
+    assert net.best_link([home], tried).url.endswith("/fees")
+    assert net.best_link([home], tried | {net.same_page("https://x.example/fees")}) is None
+    assert net.best_link([home], tried, wanted=net.CONTENT).url.endswith("/curriculum")
+
+
+def test_a_page_that_only_names_the_scholarship_does_not_count_as_money():
+    links = [net.Link("https://x.example/fees", "Fees and scholarships", "", True), net.Link("https://x.example/faq", "FAQ", "", False)]
+    home = net.Page("https://x.example/", "Home", "", links)
+    who = net.Page("https://x.example/who-can-apply", "Who can apply for the X scholarship", "", [])
+    assert net.best_link([home, who], {net.same_page(home.url), net.same_page(who.url)}).url.endswith("/fees")
+
+
 def test_catalogue_is_followed_until_a_page_repeats(web):
     def listing(names, *numbers):
         items = "".join(f"<li><a href='https://{n}.example/'>Programme {n}</a> short text</li>" for n in names)

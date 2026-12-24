@@ -235,7 +235,7 @@ class Run:
             try:
                 entries, item["pages"], item["end"] = net.read_catalogue(item["url"], left)
                 item["entries"] = len(entries)
-                picks = discover.pick_programmes(entries, self.profile.fields)
+                picks = discover.pick_programmes(entries, self.profile.fields, self.profile.background)
             except (net.FetchError, engine.AskError) as error:
                 if isinstance(error, engine.AskError) and error.final:
                     item["end"] = None
@@ -362,7 +362,7 @@ class Run:
 # ---------- one lead ----------
 
 def download(lead: dict) -> bool:
-    """Save the lead's official page and up to four useful pages from the same site."""
+    """Save the lead's official page and a few useful pages from the same site."""
     saved = db.rows("SELECT url FROM pages WHERE lead_id = ? AND error IS NULL", lead["id"])
     if saved and lead["stage"] == "fetched":
         return True
@@ -377,12 +377,12 @@ def download(lead: dict) -> bool:
         _save_page(lead["id"], net.Page(lead["url"]), str(error))
         return False
     pages, tried = {first.hash: first}, {net.same_page(lead["url"]), net.same_page(first.url)}
-    for _ in range(config.EXTRA_PAGES_PER_LEAD):
+    for wanted in [net.TOPICS] * config.EXTRA_PAGES_PER_LEAD + [net.CONTENT] * config.CONTENT_PAGES_PER_LEAD:
         if engine.stopping.is_set():
             raise engine.AskError("stopped")
-        link = net.best_link(list(pages.values()), tried, discover.name_words(lead["name"]))
+        link = net.best_link(list(pages.values()), tried, discover.name_words(lead["name"]), wanted)
         if not link:
-            break
+            continue
         tried.add(net.same_page(link.url))
         try:
             page = net.fetch(link.url)
@@ -440,8 +440,15 @@ def judge(run, lead: dict) -> dict | None:
     pages = [{**p, "official": net.site_of(p["url"]) in official} for p in pages]
     cost = living_cost(run, lead, monthly(Facts(claims, now)))
     result = decide(lead, claims, profile, home, now, cost, pages=pages)
+    doubts = {}
+    work = next(r["evidence"] for r in result["rules"] if r["id"] == "work")
+    if result["verdict"] == "Later" and work and work[0]["value"] != "none":  # some pages ask it of a few applicants only
+        scope = extract.who_needs_work(lead, work, pages)
+        if scope.applies_to == "some_applicants":
+            doubts["work"] = scope.reason
+            result = decide(lead, claims, profile, home, now, cost, pages=pages, doubts=doubts)
     if failed := [r for r in result["rules"] if r["status"] == "fail" and r["id"] in READ_RULES and r["evidence"]]:
-        doubts = {r.rule: r.reason for r in
+        doubts |= {r.rule: r.reason for r in
                   extract.confirm_no(lead, failed, pages, profile.nationality, profile.fields, now).readings if not r.holds}
         result = decide(lead, claims, profile, home, now, cost, pages=pages, doubts=doubts)
     if result["verdict"] == "Match" or (result["verdict"] == "Check" and result["only_round_unknown"]):
@@ -451,7 +458,15 @@ def judge(run, lead: dict) -> dict | None:
         for p in extract.disprove(lead, pages, profile.nationality, intake, now, silent).problems:
             if page := find_quote(p.quote, pages, p.source_url):  # a disproof needs a real quote too
                 problems.append({"quote": p.quote, "url": page["url"], "explanation": p.explanation, "official": True})
-        result = decide(lead, claims, profile, home, now, cost, problems, pages=pages)
+        result = decide(lead, claims, profile, home, now, cost, problems, pages=pages, doubts=doubts)
+    result["fit"] = None
+    if result["verdict"] != "No":
+        try:
+            result["fit"] = extract.personal_fit(lead, pages, profile.for_search())
+        except engine.AskError as error:
+            if error.final:
+                raise
+            run.failure(f"The personal fit of {lead['name']} could not be judged: {error}")
     result["checked"] = db.now()
     db.execute("UPDATE leads SET stage = 'done', error = NULL, country = ?, claims = ?, result = ? WHERE id = ?",
                lead["country"], db.dumps(claims), db.dumps(result), lead["id"])

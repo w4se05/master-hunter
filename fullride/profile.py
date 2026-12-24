@@ -3,7 +3,7 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import db
+from . import config, db
 
 Text = Field(default="", max_length=200)
 
@@ -29,6 +29,7 @@ class Profile(BaseModel):
     english_test: str = Text
     english_score: float | None = Field(default=None, ge=0, le=1000)
     work_hours: float | None = Field(default=None, ge=0, le=200_000)
+    background: str = Field(default="", max_length=config.BACKGROUND_MAX_CHARS)  # skills, projects, interests
     lived: list[Stay] = Field(default=[], max_length=30)
     preferred_countries: list[str] = Field(default=[], max_length=60)
     excluded_countries: list[str] = Field(default=[], max_length=60)
@@ -44,11 +45,12 @@ class Profile(BaseModel):
             "current degree": self.degree or "not given",
             "country of current degree": self.degree_country or "not given",
             "graduation year": self.graduation_date.year,
+            "background": self.background or "not given",
             "preferred countries": self.preferred_countries or "any",
             "excluded countries": self.excluded_countries or "none",
             "wants": ", ".join(text for on, text in [
                 (self.masters_only, "master's level only"),
-                (self.full_funding_only, "tuition and living costs paid for the whole degree"),
+                (self.full_funding_only, "tuition and living costs paid for the whole degree; a small or symbolic fee is fine"),
                 (self.english_only, "taught in English")] if on) or "any level or funding",
         }
 

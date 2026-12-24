@@ -22,11 +22,18 @@ FETCH_TIMEOUT_S = 20
 FETCH_MAX_BYTES = 10 * 1024 * 1024
 FETCH_DELAY_S = 1.0  # between two requests to the same site
 EXTRA_PAGES_PER_LEAD = 4
+CONTENT_PAGES_PER_LEAD = 1  # about what is taught, on top of the pages above
 MIN_PAGE_CHARS = 200
 PDF_MAX_PAGES = 60
 PAGE_CHARS_TO_MODEL = 16_000  # the full text is still saved and used to check quotes
 
+# CV
+CV_MAX_BYTES = 5 * 1024 * 1024
+CV_MAX_CHARS = 16_000
+BACKGROUND_MAX_CHARS = 4000
+
 # Judgement
+SMALL_FEE_MAX = 1000  # a year, in euros, dollars or a similar currency; more than this is part of the tuition
 HOURS_PER_MONTH = 160
 TIGHT_DAYS = 60
 NEAR_MISS_DAYS = 120

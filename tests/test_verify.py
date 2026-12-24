@@ -88,3 +88,15 @@ def test_who_owns_a_site(url, names, expected):
     ("all", "Any field of study", True)])
 def test_a_field_limit_must_be_named_in_its_quote(value, quote, kept):
     assert bool(check_value("field_limit", value, quote)) == kept
+
+
+@pytest.mark.parametrize("quote, kept", [
+    ("Students pay only a registration fee of €250 per year", True),
+    ("only a symbolic fee is charged", True),
+    ("a semester contribution of 300 EUR", True),
+    ("the remaining fee is €2,000 per year", False),
+    ("the student pays 4.500 euros", False),
+    ("Up to 90% of the tuition fee", False),
+    ("covers part of the tuition fee", False)])
+def test_a_small_fee_must_be_small(quote, kept):
+    assert bool(check_value("tuition", "small_fee", quote)) == kept

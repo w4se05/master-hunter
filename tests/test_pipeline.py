@@ -31,6 +31,7 @@ class Brain:
 
     def __init__(self):
         self.calls, self.claims, self.fail, self.problems, self.holds, self.fits = [], claims(), {}, [], True, {}
+        self.fit = dict(level="unclear", why="", points=[], gap=None)
         self.found = [("Northlake Award", URL, "funder")]
 
     def __call__(self, prompt, schema, web=False):
@@ -55,6 +56,10 @@ class Brain:
             return extract.Disproof(problems=self.problems)
         if name == "Readings":
             return extract.Readings(readings=[dict(rule="tuition", holds=self.holds, reason="Only one track costs money.")])
+        if name == "WorkScope":
+            return extract.WorkScope(applies_to="every_applicant" if self.holds else "some_applicants", reason="It is an exception.")
+        if name == "PersonalFit":
+            return extract.PersonalFit(**self.fit)
         raise AssertionError(name)
 
     def count(self, name):
@@ -211,6 +216,47 @@ def test_best_fits_are_read_first_and_the_rating_uses_the_profile(brain, monkeyp
     assert {name for name, result in results(run_id).items() if result} == {"Award delta", "Award bravo"}
     prompt = next(p for name, p, _ in brain.calls if name == "Fits")
     assert "Freedonia" in prompt and "history" in prompt and "2005-02-03" not in prompt and "Secret University" not in prompt
+
+
+def test_work_experience_moves_the_round_only_if_a_second_reading_agrees(brain, monkeypatch):
+    page = TEXT + " People without a degree may apply with 5 years of work experience."
+    monkeypatch.setattr(net, "fetch", lambda url: net.Page(url, "Northlake Award", page))
+    brain.claims = claims(work_hours=("5 years", "may apply with 5 years of work experience"))
+    brain.claims.append(extract.Claim(field="work_timing", value="any_time", quote="may apply with 5 years of work experience", source_url=URL))
+    pipeline.work(run_id := pipeline.create(PERSON.model_copy(update={"work_hours": 0}), "quick"))
+    assert results(run_id)["Northlake Award"]["verdict"] == "Later"
+    brain.holds = False
+    pipeline.work(run_id := pipeline.create(PERSON.model_copy(update={"work_hours": 0}), "quick"))
+    result = results(run_id)["Northlake Award"]
+    assert result["verdict"] == "Check" and result["round"]["deadline"] == "2030-03-01"
+
+
+def test_personal_fit_needs_proof_on_both_sides(brain):
+    def point(yours, quote):
+        return {"yours": yours, "quote": quote, "source_url": URL}
+    real = point("history", "All programmes are taught in English")
+    brain.fit = dict(level="strong", why="You like history.", gap=None, points=[
+        real, point("quantum chemistry", "All programmes are taught in English"), point("history", "We teach maps and archives")])
+    result = results(search())["Northlake Award"]
+    assert result["fit"]["level"] == "good" and [p["yours"] for p in result["fit"]["points"]] == ["history"]
+    assert result["verdict"] == "Match"
+    prompt = next(p for name, p, _ in brain.calls if name == "PersonalFit")
+    assert "Secret University" not in prompt and "2005-02-03" not in prompt
+
+
+def test_no_fit_is_judged_for_a_no_and_a_failed_fit_keeps_the_verdict(brain):
+    brain.fail["PersonalFit"] = ask.AskError("bad_output")
+    result = results(search())["Northlake Award"]
+    assert result["verdict"] == "Match" and result["fit"] is None
+    brain.claims, before = claims(level=("phd", "for the whole master's degree")), brain.count("PersonalFit")
+    assert results(search())["Northlake Award"]["verdict"] == "No" and brain.count("PersonalFit") == before
+
+
+def test_background_guides_planning_but_not_calls_that_reach_the_web(brain):
+    person = PERSON.model_copy(update={"background": "Built a map of trade routes"})
+    pipeline.work(pipeline.create(person, "quick"))
+    seen = {name: "trade routes" in prompt for name, prompt, _ in brain.calls}
+    assert seen["Plan"] and seen["Fits"] and seen["PersonalFit"] and not seen["Leads"]
 
 
 def test_a_failed_ranking_does_not_stop_the_search(brain):

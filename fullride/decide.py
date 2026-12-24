@@ -24,6 +24,9 @@ def shift_years(day: date | None, years: int) -> date | None:
     return add_months(day, years * 12) if day else None
 
 
+TWO_READINGS = "Two readings disagree, so read the quote yourself. "
+
+
 def work_ready(graduation: date, needed: float, counted: float) -> date:
     return add_months(graduation, math.ceil(max(0.0, needed - counted) / config.HOURS_PER_MONTH))
 
@@ -282,8 +285,11 @@ def decide(lead: dict, claims: list[dict], profile: Profile, home: dict, today: 
              else (FAIL, f"It is for: {levels}."))
     if profile.full_funding_only:
         rule("tuition", "Tuition paid", "tuition", lambda v: {
-            "full": (PASS, "All tuition is paid."), "partial": (FAIL, "Only part of the tuition is paid."),
+            "full": (PASS, "All tuition is paid."), "small_fee": (PASS, "Tuition is paid, except for a small fee."),
+            "partial": (FAIL, "Only part of the tuition is paid."),
             "none": (FAIL, "Tuition is not paid.")}[v])
+        if any(c["value"] == "small_fee" for c in facts.current("tuition")):
+            warnings.append("A small fee is left for you to pay. Read the quote under “Tuition paid”.")
         rules.append(_living(facts, cost, conflicts))
         rule("duration", "Paid for the whole degree", "whole_degree", lambda v: (PASS, "It lasts the whole degree.")
              if v == "yes" else (FAIL, "It does not last the whole degree."))
@@ -306,6 +312,8 @@ def decide(lead: dict, claims: list[dict], profile: Profile, home: dict, today: 
         conflicts.append({"label": "Deadline", "evidence": pair})
     need, need_evidence, need_state = _need(facts, rounds)
     work_rule, needed, counted = _work(facts, profile, conflicts)
+    if "work" in (doubts or {}):  # a second reading says not every applicant needs it, so it must not move the round
+        work_rule, needed = Rule("work", work_rule.label, UNKNOWN, TWO_READINGS + doubts["work"], work_rule.evidence), 0
     ready = work_ready(profile.graduation_date, needed, counted) if needed else None
     chosen = first_round(rounds, profile.graduation_date, need, today, ready)
     possible = first_round(rounds, profile.graduation_date, Need("start"), today)
@@ -335,7 +343,7 @@ def decide(lead: dict, claims: list[dict], profile: Profile, home: dict, today: 
 
     for r in rules:
         if r.status == FAIL and r.id in (doubts or {}):  # a No that a second reading does not confirm stays open
-            r.status, r.note = UNKNOWN, f"Two readings disagree, so read the quote yourself. {doubts[r.id]}"
+            r.status, r.note = UNKNOWN, TWO_READINGS + doubts[r.id]
     failed = [r for r in rules if r.status == FAIL]
     unknown = [r for r in rules if r.status == UNKNOWN]
     verdict = "No" if failed else "Later" if late else "Check" if unknown else "Match"
@@ -375,7 +383,8 @@ def _unique(claims: list[dict]) -> list[dict]:
 
 
 def _money(facts: Facts, amount: str | None) -> str:
-    tuition = {"full": "Tuition paid", "partial": "Part of tuition", "none": "No tuition"}.get(facts.pick("tuition")[0])
+    tuition = {"full": "Tuition paid", "small_fee": "Tuition paid except a small fee", "partial": "Part of tuition",
+               "none": "No tuition"}.get(facts.pick("tuition")[0])
     living = {"covered": "living costs covered", "partial": "part of living costs", "none": "no living support"}.get(
         facts.pick("living")[0])
     if amount:
