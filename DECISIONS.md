@@ -18,14 +18,18 @@ appear only in `evals/`.
 
 ## CV and personal fit
 
-- **The CV only fills in the form.** The user checks every value and saves it. A grade or score that is not in the CV text is
+- **The CV is the first step.** The start page goes from CV to analysis to search. The form stays for corrections, or for no CV.
+- **The CV only fills in the form.** The analysis is shown first, and nothing is saved until the user starts the search. A grade or score that is not in the CV text is
   dropped. Work hours are estimated from job dates, and the form says so.
 - **The user sees the text before it is sent.** Removing personal details automatically is best effort: a name that is not on
   the first line stays in. PDF and plain text only; Word files and scans get a clear message.
 - **Fit and verdict are separate.** The verdict is worked out by Python from quotes. The fit is the AI's opinion of the
   content. Each reason needs a real quote from the page and words that are in the profile, or it is dropped. "Strong" needs two.
 - **Results are sorted by fit, then verdict, then date.** What the user cannot enter always comes last.
-- **The background is not sent in calls that can reach the web.** Only the search words that were planned from it are.
+- **The background is not sent in calls that can reach the web.** Only the search words and topic names planned from it are.
+- **Scholarships that cover many programmes get suggestions.** One search call looks for programmes at the universities that
+  take part. Then the app reads each programme's own page and keeps only the ones that fit, with quotes. It does not prove
+  that the scholarship can be used there, and the page says so. A Quick search does this for 4 scholarships, a Deep one for 15.
 - **A small or symbolic fee is accepted**: registration, administration or a semester contribution, up to about 1,000 euros
   a year (`SMALL_FEE_MAX`). A percentage or a larger amount still counts as unpaid tuition.
 

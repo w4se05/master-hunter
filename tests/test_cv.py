@@ -23,7 +23,7 @@ def test_personal_details_are_removed_but_dates_stay():
 
 def answer(**changes):
     empty = {name: None for name in cv.Suggestion.model_fields}
-    return cv.Suggestion(**{**empty, "fields": ["history"], "lived": [], "background": "Built maps. Write to an.tran@mail.example.", **changes})
+    return cv.Suggestion(**{**empty, "fields": ["history"], "lived": [], "strengths": ["Maps by an.tran@mail.example"], "background": "Built maps. Write to an.tran@mail.example.", **changes})
 
 
 def test_numbers_the_cv_does_not_state_are_dropped(monkeypatch):
@@ -32,7 +32,7 @@ def test_numbers_the_cv_does_not_state_are_dropped(monkeypatch):
         grade=3.6, grade_scale=4.0, english_score=7.5, graduation_date="2030-06-30", work_hours=1920))
     found = cv.suggest(CV)
     assert found["grade"] == 3.6 and "grade_scale" not in found and found["english_score"] == 7.5 and found["work_hours"] == 1920
-    assert found["graduation_date"] == "2030-06-30" and "mail.example" not in found["background"]
+    assert found["graduation_date"] == "2030-06-30" and "mail.example" not in found["background"] + found["strengths"][0]
     assert "Binh" not in prompts[0][0] and prompts[0][1] is False
     monkeypatch.setattr(ask, "ask", lambda *a, **k: answer(graduation_date="2033-06-30"))
     assert "graduation_date" not in cv.suggest(CV)

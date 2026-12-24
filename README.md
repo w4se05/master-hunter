@@ -8,14 +8,16 @@ reads the live web from scratch, and every rule it shows comes with the exact wo
 1. Install [Python 3.11 or newer](https://www.python.org/downloads/).
 2. Install [Claude Code](https://claude.com/claude-code), then run `claude` once and log in.
 3. In this folder, run `python run.py`. The first start sets up its own environment and opens your browser.
-4. On **Profile**, choose your CV, check what it filled in and save. Then press **Search now**.
+4. Choose your CV and press **Analyse my CV**. Check what it says about you, then press **Find my scholarships**.
+   For a newer CV, open **Upload a newer CV** on the same page.
 
 Searches use your Claude plan. No API key is needed. All caps are in `fullride/config.py`.
 
 ## What the results mean
 
 **Personal fit** says how well the content suits your skills, projects and interests: Strong, Good, Weak, You pick the
-programme, or Unclear. It is the AI's opinion, shown with quotes. The verdict says whether you can apply:
+programme, or Unclear. It is the AI's opinion, shown with quotes. When a scholarship lets you pick, its page suggests programmes
+that suit you. The verdict says whether you can apply:
 
 | Verdict | Meaning |
 | --- | --- |

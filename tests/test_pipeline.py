@@ -31,6 +31,7 @@ class Brain:
 
     def __init__(self):
         self.calls, self.claims, self.fail, self.problems, self.holds, self.fits = [], claims(), {}, [], True, {}
+        self.programmes = []
         self.fit = dict(level="unclear", why="", points=[], gap=None)
         self.found = [("Northlake Award", URL, "funder")]
 
@@ -56,6 +57,11 @@ class Brain:
             return extract.Disproof(problems=self.problems)
         if name == "Readings":
             return extract.Readings(readings=[dict(rule="tuition", holds=self.holds, reason="Only one track costs money.")])
+        if name == "Programmes":
+            return discover.Programmes(programmes=self.programmes)
+        if name == "ProgrammeFit":
+            return extract.ProgrammeFit(**{**self.fit, "level": "good"}, is_master="Bachelor" not in prompt.split('"')[1],
+                                        english_quote="All programmes are taught in English")
         if name == "WorkScope":
             return extract.WorkScope(applies_to="every_applicant" if self.holds else "some_applicants", reason="It is an exception.")
         if name == "PersonalFit":
@@ -242,6 +248,34 @@ def test_personal_fit_needs_proof_on_both_sides(brain):
     assert result["verdict"] == "Match"
     prompt = next(p for name, p, _ in brain.calls if name == "PersonalFit")
     assert "Secret University" not in prompt and "2005-02-03" not in prompt
+
+
+def test_programmes_are_suggested_inside_an_open_scholarship(brain):
+    point = {"yours": "history", "quote": "All programmes are taught in English", "source_url": "https://www.northlake.example/history"}
+    brain.fit = dict(level="open", why="You choose.", gap=None, points=[point])
+    brain.programmes = [dict(name=n, university=u, url=url) for n, u, url in [
+        ("MA History", "Northlake University", "https://www.northlake.example/history"),
+        ("MA History again", "Northlake University", "https://northlake.example/history/"),
+        ("Bachelor of History", "Northlake University", "https://northlake.example/bachelor"),
+        ("MA Blog", "Southport University", "https://studyportal.example/ma"),
+        ("MA Unknown", "Northlake University", None)]]
+    person = PERSON.model_copy(update={"background": "Built a map of trade routes"})
+    pipeline.work(run_id := pipeline.create(person, "quick"))
+    result = results(run_id)["Northlake Award"]
+    assert [p["name"] for p in result["programmes"]] == ["MA History"] and result["fit"]["points"] == []
+    assert result["programmes"][0]["english"]["quote"] == "All programmes are taught in English"
+    assert result["verdict"] == "Match" and pipeline.coverage(run_id)["incomplete"] is False
+    prompt, web = next((p, w) for name, p, w in brain.calls if name == "Programmes")
+    assert web and "trade routes" not in prompt and "history" in prompt
+
+
+def test_a_failed_programme_search_keeps_the_result(brain):
+    brain.fit = dict(level="open", why="You choose.", gap=None, points=[])
+    brain.fail["Programmes"] = ask.AskError("bad_output")
+    run_id = search()
+    result = results(run_id)["Northlake Award"]
+    assert result["verdict"] == "Match" and "programmes" not in result
+    assert db.row("SELECT status FROM runs WHERE id = ?", run_id)["status"] == "done"
 
 
 def test_no_fit_is_judged_for_a_no_and_a_failed_fit_keeps_the_verdict(brain):

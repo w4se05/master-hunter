@@ -77,6 +77,15 @@ def test_best_fit_comes_first_and_a_no_last(client):
     assert [r["key"] for r in client.get(f"/api/runs/{run_id}").json()["results"]] == ["strong", "old", "weak", "no"]
 
 
+def test_an_open_scholarship_ranks_as_its_best_programme(client):
+    run_id = add_run(("good", "Check"), ("open", "Check"))
+    programme = {"name": "MA", "university": "U", "level": "strong", "why": "", "points": []}
+    for key, extra in (("good", {"fit": {"level": "good"}}), ("open", {"fit": {"level": "open"}, "programmes": [programme]})):
+        db.execute("UPDATE leads SET result = json_patch(result, ?) WHERE key = ?", json.dumps(extra), key)
+    first = client.get(f"/api/runs/{run_id}").json()["results"][0]
+    assert first["key"] == "open" and first["programmes"] == [{"name": "MA", "university": "U", "level": "strong"}]
+
+
 def test_progress_stream_ends(client):
     run_id = add_run()
     db.execute("INSERT INTO events (run_id, at, text) VALUES (?, ?, 'Hello')", run_id, db.now())

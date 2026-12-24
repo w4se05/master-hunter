@@ -63,49 +63,71 @@ const facts = (pairs) => h("dl", { class: "facts" }, pairs.filter(([, v]) => v !
 
 // ---------- search ----------
 
+const describe = (p) => facts([
+  ["You", [p.nationality || "Nationality not given", p.degree].filter(Boolean).join(", ")],
+  ["Graduating", p.graduation_date ? day(p.graduation_date) : "Not in the CV"], ["Fields", (p.fields ?? []).join(", ")],
+  ["Grade", p.grade && `${p.grade}${p.grade_scale ? ` of ${p.grade_scale}` : ""}`],
+  ["English", p.english_score && `${p.english_test ?? ""} ${p.english_score}`],
+  ["Looking for", [p.masters_only && "master's", p.full_funding_only && "fully funded, small fee fine",
+    p.english_only && "in English"].filter(Boolean).join(", ") || "any scholarship"],
+  ["Leaving out", (p.excluded_countries ?? []).join(", ")]]);
+
 async function searchScreen() {
   const { profile, modes, angles, engine, runs } = await api("/state");
   const last = runs[0];
-  const parts = [h("h1", {}, "Find a master's degree someone else pays for")];
-  if (!profile) {
-    parts.push(h("p", {}, "Give Fullride your CV, or fill in a short form. It then searches the live web for funded programmes that suit you, ",
-      "and shows which ones you can enter, with the words that prove it."),
-    h("div", { class: "row" }, h("a", { class: "button", href: "#/profile" }, "Set up your profile")));
-    return parts;
-  }
+  const parts = [h("h1", {}, profile ? "Find scholarships that match you" : "Upload your CV. Get the scholarships that match you.")];
   if (!engine) parts.push(notice("bad", h("p", {}, "Claude Code is not installed, so searching cannot work yet. Install it from ",
     link("https://claude.com/claude-code", "claude.com/claude-code"), ", run ", h("code", {}, "claude"), " once to log in, then reload.")));
   if (last?.status === "running") return [...parts, progress(last)];
-  if (!profile.background) parts.push(notice("", h("p", {}, "Results can be matched to you only by field of study so far. ",
-    h("a", { href: "#/profile" }, "Add your CV or background"), " to match them to your skills, projects and interests.")));
+
+  const step = h("section", {}); // what comes after the CV: the analysis, then the search
+  const read = cvBox(({ strengths = [], work_note: note, ...values }) => {
+    const now = { ...NEW_PROFILE, ...profile, ...values };
+    const { form, save } = profileForm(now);
+    const missing = ["graduation_date", "fields"].filter((n) => !form.elements[n].value);
+    step.replaceChildren(...[h("h2", { tabindex: -1 }, "What your CV says about you"), describe(now),
+      strengths.length > 0 && h("h3", {}, "Your strongest points"),
+      strengths.length > 0 && h("ul", { class: "plain" }, strengths.map((t) => h("li", {}, t))),
+      now.background && h("p", {}, now.background),
+      note && h("p", { class: "small quiet" }, `Work hours are an estimate. ${note}`),
+      missing.length > 0 && notice("bad", h("p", {}, h("b", {}, "Your CV does not say: "),
+        missing.map((n) => labelOf(form, n)).join(", "), ". Please add it below.")),
+      h("details", { open: missing.length > 0 }, h("summary", {}, "Check or correct the details"), form),
+      searchForm(modes, angles, save)].filter(Boolean));
+    step.querySelector("h2").focus({ preventScroll: true });
+    step.scrollIntoView();
+  });
+
+  if (!profile) return [...parts, h("p", {}, "Fullride reads your CV and works out what you are good at. Then it searches the live web for funded ",
+    "master's programmes that suit you and that you can really enter."), read, step,
+  h("p", { class: "small" }, "No CV at hand? ", h("a", { href: "#/profile" }, "Fill in a form instead"), ".")];
   if (last && last.status !== "done") parts.push(notice("bad",
     h("p", {}, h("b", {}, "The last search did not finish. "), last.stop_reason),
     h("div", { class: "row" },
       h("button", { onclick: act(async () => { await api(`/runs/${last.id}/resume`, "POST"); route(); }) }, "Resume it"),
       h("a", { href: `#/results/${last.id}` }, "See what was found"))));
-  parts.push(facts([
-    ["You", [profile.nationality || "Nationality not given", profile.degree].filter(Boolean).join(", ")],
-    ["Graduating", day(profile.graduation_date)], ["Fields", profile.fields.join(", ")],
-    ["Looking for", [profile.masters_only && "master's", profile.full_funding_only && "fully funded",
-      profile.english_only && "in English"].filter(Boolean).join(", ") || "any scholarship"],
-    ["Leaving out", profile.excluded_countries.join(", ")]]),
-  h("a", { href: "#/profile" }, "Change profile"));
+  step.append(describe(profile), h("a", { href: "#/profile" }, "Change details"), searchForm(modes, angles));
+  if (last?.status === "done") step.append(h("a", { href: `#/results/${last.id}` }, `Last results, ${moment(last.finished)}`));
+  return [...parts, profile.background ? h("details", {}, h("summary", {}, "Upload a newer CV"), read) : read, step];
+}
+
+function searchForm(modes, angles, before = async () => {}) {
   const options = Object.entries(modes).map(([id, m]) => h("label", { class: "mode" },
     h("input", { type: "radio", name: "mode", value: id, checked: id === "quick" }), h("b", {}, m.label),
     h("span", {}, m.angles.length === Object.keys(angles).length ? "All angles. Keeps looking until little new turns up."
       : `${m.angles.length} of ${Object.keys(angles).length} angles, one round. A first look, not the full picture.`),
     h("span", {}, `At most ${m.queries} searches, ${m.leads} scholarships read, ${m.catalogue_pages} catalogue pages, `,
       `${m.minutes} minutes and $${m.cost_usd.toFixed(2)} of usage.`)));
-  parts.push(h("form", { onsubmit: (e) => e.preventDefault() },
+  const form = h("form", { onsubmit: (e) => e.preventDefault() },
     h("fieldset", {}, h("legend", {}, "How far to look"), h("div", { class: "modes" }, options)),
     h("p", { class: "small quiet" }, "The dollar figure is Claude Code's own estimate. With a Claude plan it counts towards your ",
       "plan's limits and is not a separate bill."),
     h("div", { class: "row" }, h("button", { class: "go", type: "submit", onclick: act(async () => {
-      await api("/runs", "POST", { mode: main.querySelector("[name=mode]:checked").value });
+      await before();
+      await api("/runs", "POST", { mode: form.elements.mode.value });
       route();
-    }) }, "Search now"), last?.status === "done" &&
-      h("a", { href: `#/results/${last.id}` }, `Last results, ${moment(last.finished)}`))));
-  return parts;
+    }) }, "Find my scholarships")));
+  return form;
 }
 
 function progress(run) {
@@ -164,7 +186,7 @@ async function resultsScreen(id) {
     onchange: (e) => { filters[name] = e.target.value; draw(); } }, h("option", { value: "" }, "All"),
   options.map((o) => h("option", { value: o, selected: filters[name] === o }, FIT_WORD[o] ?? o))));
   const draw = () => {
-    const visible = read.filter((r) => (!filters.fit || r.fit?.level === filters.fit) && (!filters.verdict || r.verdict === filters.verdict)
+    const visible = read.filter((r) => (!filters.fit || [r.fit, ...r.programmes].some((f) => f?.level === filters.fit)) && (!filters.verdict || r.verdict === filters.verdict)
       && (!filters.country || (r.country ?? "").includes(filters.country)));
     shown.textContent = `Showing ${visible.length} of ${read.length}.`;
     list.replaceChildren(...visible.map(resultRow));
@@ -200,7 +222,8 @@ function resultRow(r) {
     : [h("b", {}, "No date"), h("span", {}, "not found")]),
   h("div", { class: "what" }, h("h3", {}, h("a", { href: `#/lead/${r.id}` }, r.name)),
     h("p", { class: "small" }, [r.country, r.money].filter(Boolean).join(". ")),
-    r.fit && h("p", { class: "small" }, h("b", {}, `${FIT_WORD[r.fit.level]}. `), r.fit.why),
+    r.fit && h("p", { class: "small" }, h("b", {}, `${FIT_WORD[r.fit.level]}. `), r.programmes.length
+      ? ["For example: ", r.programmes.slice(0, 2).map((p) => `${p.name}, ${p.university} (${FIT_WORD[p.level].toLowerCase()})`).join("; "), "."] : r.fit.why),
     h("p", { class: "small quiet" }, r.change && h("span", { class: "change" }, `${r.change}. `), r.why, r.old_intake && " Its page describes an older intake.")),
   h("span", { class: `verdict v-${r.verdict}` }, r.verdict));
 }
@@ -224,6 +247,8 @@ function coverageBlock(c) {
 
 // ---------- one scholarship ----------
 
+const fitPoints = (points) => h("ul", { class: "rules" }, points.map((p) => h("li", {}, h("span", { class: "state s-pass" }, "You"),
+  h("div", {}, h("h3", {}, p.yours), quote(p)))));
 const STATE_WORD = { pass: "Pass", fail: "Fail", unknown: "Unknown" };
 const quote = (e) => h("blockquote", {}, `“${e.quote}”`, h("cite", {}, [e.intake && `About the ${e.intake} intake${e.old ? ", an older one" : ""}. `,
   e.official ? "Official page: " : "Not confirmed as official: "], link(e.url)));
@@ -231,7 +256,7 @@ const quote = (e) => h("blockquote", {}, `“${e.quote}”`, h("cite", {}, [e.in
 async function leadScreen(id) {
   const lead = await api(`/leads/${id}`), r = lead.result;
   const again = h("button", { onclick: act(async (b) => {
-    b.textContent = "Reading again, up to 3 minutes…";
+    b.textContent = "Reading again, up to 5 minutes…";
     try { await api(`/leads/${id}/recheck`, "POST"); await route(); toast("Checked again just now."); } finally { b.textContent = "Re-check now"; }
   }) }, "Re-check now");
   const track = h("button", { disabled: lead.tracked, onclick: async (e) => {
@@ -254,9 +279,16 @@ async function leadScreen(id) {
       ["Studies start", round?.start && `${day(round.start)}${round.projected ? " (Projected)" : ""}`], ["Last checked", moment(r.checked)]]));
   if (r.conflicts.length) parts.push(h("h2", {}, "The pages disagree"), r.conflicts.map((c) => notice("bad", h("p", {}, h("b", {}, c.label)), c.evidence.map(quote))));
   if (r.fit) parts.push(h("h2", {}, "Does it suit you?"), h("p", {}, h("b", {}, `${FIT_WORD[r.fit.level]}. `), r.fit.why),
-    h("ul", { class: "rules" }, r.fit.points.map((p) => h("li", {}, h("span", { class: "state s-pass" }, "You"), h("div", {}, h("h3", {}, p.yours), quote(p))))),
+    r.fit.points.length > 0 && fitPoints(r.fit.points),
     r.fit.gap && h("p", {}, h("b", {}, "What may be missing: "), r.fit.gap),
     h("p", { class: "small quiet" }, "This is the AI's opinion about the content. It does not change the verdict."));
+  if (r.programmes) parts.push(h("h2", {}, "Programmes you could choose"), r.programmes.length
+    ? [h("p", {}, "Fullride read these programme pages. It did not check that this scholarship can be used for them, so ask the university first."),
+      r.programmes.map((p) => h("section", { class: "track" }, h("h3", {}, link(p.url, p.name)), h("p", { class: "small quiet" }, p.university),
+        h("p", {}, h("b", {}, `${FIT_WORD[p.level]}. `), p.why), p.gap && h("p", {}, h("b", {}, "What may be missing: "), p.gap),
+        p.english ? quote(p.english) : h("p", { class: "small" }, "The pages we read do not say that it is taught in English."),
+        h("details", {}, h("summary", {}, "Where it meets your profile"), fitPoints(p.points))))]
+    : h("p", {}, "No programme that clearly fits you was found this time. Press Re-check now to look again."));
   parts.push(h("h2", {}, "Can you apply?"), h("ul", { class: "rules" }, r.rules.map((rule) => h("li", {},
     h("span", { class: `state s-${rule.status}` }, STATE_WORD[rule.status]),
     h("div", {}, h("h3", {}, rule.label), h("div", {}, rule.note), rule.evidence.map(quote))))));
@@ -307,40 +339,41 @@ async function trackedScreen() {
 
 const field = (label, input, hint) => h("label", { class: "field" }, h("span", {}, label), hint && h("small", {}, hint), input);
 
-const listed = { fields: (v) => v.join(", "), lived: (v) => v.map((s) => `${s.country} ${s.months}`).join(", ") };
+const NEW_PROFILE = { masters_only: true, full_funding_only: true, english_only: true };
+const labelOf = (form, name) => form.elements[name]?.closest("label")?.querySelector("span")?.textContent ?? name;
 
-function cvBox(form) {
-  const text = h("textarea", { name: "cv", rows: 8 }), told = h("div", { role: "status", tabindex: -1 });
+function cvBox(done) {
+  const text = h("textarea", { name: "cv", rows: 8 }), told = h("div", { role: "status" });
   const file = h("input", { type: "file", accept: ".pdf,.txt", onchange: async () => {
     if (!file.files[0]) return;
     told.replaceChildren("Reading the file…");
-    try { text.value = (await api("/cv/text", "POST", file.files[0])).text; told.replaceChildren("Check the text below, then press the button."); }
-    catch (error) { told.replaceChildren(notice("bad", h("p", {}, error.message))); }
+    try {
+      text.value = (await api("/cv/text", "POST", file.files[0])).text;
+      told.replaceChildren(h("p", {}, "Your CV is ready. The text below is what Claude will see."));
+    } catch (error) { told.replaceChildren(notice("bad", h("p", {}, error.message))); }
   } });
-  return h("section", {}, h("h2", {}, "Start from your CV"),
-    h("p", {}, "Fullride reads your CV and fills in the form below. Nothing is saved until you press Save profile."),
-    field("CV file", file, "PDF or text file. It is opened on this computer and not kept"),
-    field("CV text", text, "Or paste it here. This text is sent to Claude when you press the button. Fullride takes out your email, phone, "
-      + "links, birth date and, if it is on the first line, your name. Delete anything else you do not want to send"),
-    h("div", { class: "row" }, h("button", { onclick: act(async (b) => {
+  return h("section", {}, field("Your CV", file, "PDF or text file. It is opened on this computer and not kept"), told,
+    field("CV text", text, "Or paste it here. Email, phone, links, birth date and a name on the first line are taken out. "
+      + "Delete anything else you do not want to send"),
+    h("div", { class: "row" }, h("button", { class: "go", onclick: act(async (b) => {
       if (text.value.trim().length < 100) throw new Error("Choose your CV file or paste its text first.");
-      b.textContent = "Reading your CV, about half a minute…";
-      try {
-        const { work_note: note, ...found } = await api("/cv/read", "POST", { text: text.value });
-        const names = Object.keys(found).filter((n) => form.elements[n]);
-        for (const n of names) form.elements[n].value = listed[n]?.(found[n]) ?? found[n];
-        const label = (n) => form.elements[n].closest("label").querySelector("span").textContent;
-        const needed = ["graduation_date", "fields"].filter((n) => !form.elements[n].value);
-        told.replaceChildren(notice("good", h("p", {}, h("b", {}, "Filled in: "), `${names.map(label).join(", ")}. `, "Check each one, then save."),
-          note && h("p", {}, h("b", {}, "Work hours are an estimate: "), note),
-          needed.length > 0 && h("p", {}, h("b", {}, "Still needed from you: "), `${needed.map(label).join(", ")}.`)));
-        told.focus();
-      } finally { b.textContent = "Fill in the form from my CV"; }
-    }) }, "Fill in the form from my CV")), told);
+      b.textContent = "Analysing, about half a minute…";
+      try { done(await api("/cv/read", "POST", { text: text.value })); } finally { b.textContent = "Analyse my CV"; }
+    }) }, "Analyse my CV")));
 }
 
 async function profileScreen() {
-  const { profile } = await api("/state"), p = profile ?? { masters_only: true, full_funding_only: true, english_only: true };
+  const { profile } = await api("/state"), { form, save } = profileForm(profile ?? NEW_PROFILE);
+  form.append(h("div", { class: "row" }, h("button", { class: "go", onclick: act(async () => {
+    await save();
+    toast("Profile saved.");
+    location.hash = "#/";
+  }) }, "Save profile")));
+  return [h("h1", {}, "Profile"), h("p", {}, "Fullride fills this in from your CV. ", h("a", { href: "#/" }, "Upload a CV"),
+    " or change it by hand."), form];
+}
+
+function profileForm(p) {
   const text = (name, label, hint, props) => field(label, h("input", { name, value: p[name] ?? "", autocomplete: "off", ...props }), hint);
   const number = (name, label, hint) => text(name, label, hint, { type: "number", step: "any", min: 0, inputmode: "decimal" });
   const list = (name, label, hint, props) => field(label, h("input", { name, value: (p[name] ?? []).join(", "), autocomplete: "off", ...props }), hint);
@@ -360,21 +393,23 @@ async function profileScreen() {
       "Skills, projects, courses and interests. Programmes are matched to this, so say what you want to do next. Sent to Claude during a search"),
     h("h2", {}, "What to look for"), tick("masters_only", "Master's only"), tick("full_funding_only", "Tuition and living costs paid for the whole degree. A small or symbolic fee is fine"), tick("english_only", "Taught in English only"),
     h("div", { class: "pair" }, list("preferred_countries", "Preferred countries", "Separate with commas"), list("excluded_countries", "Excluded countries", "Separate with commas")),
-    problem, h("div", { class: "row" }, h("button", { class: "go", onclick: act(async () => {
-      form.querySelectorAll("[aria-invalid]").forEach((n) => n.removeAttribute("aria-invalid"));
-      try {
-        await api("/profile", "PUT", readProfile(form));
-        toast("Profile saved.");
-        location.hash = "#/";
-      } catch (error) {
-        const names = [...new Set((error.fields ?? []).map((f) => f.loc[1]))];
-        names.forEach((n) => form.elements[n]?.setAttribute("aria-invalid", "true"));
-        const labels = names.map((n) => form.elements[n]?.closest("label")?.querySelector("span")?.textContent ?? n);
-        problem.replaceChildren(notice("bad", h("p", {}, labels.length ? `Check these fields: ${labels.join(", ")}.` : error.message)));
-        form.elements[names[0]]?.focus();
-      }
-    }) }, "Save profile")));
-  return [h("h1", {}, "Profile"), cvBox(form), form];
+    problem);
+  const save = async () => {
+    form.querySelectorAll("[aria-invalid]").forEach((n) => n.removeAttribute("aria-invalid"));
+    problem.replaceChildren();
+    try {
+      await api("/profile", "PUT", readProfile(form));
+    } catch (error) {
+      const names = [...new Set((error.fields ?? []).map((f) => f.loc[1]))];
+      names.forEach((n) => form.elements[n]?.setAttribute("aria-invalid", "true"));
+      problem.replaceChildren(notice("bad", h("p", {}, names.length
+        ? `Check these fields: ${names.map((n) => labelOf(form, n)).join(", ")}.` : error.message)));
+      form.closest("details")?.setAttribute("open", "");
+      form.elements[names[0]]?.focus();
+      throw error;
+    }
+  };
+  return { form, save };
 }
 
 function readProfile(form) {

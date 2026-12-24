@@ -55,6 +55,8 @@ class Suggestion(BaseModel):
     work_hours: float | None = Field(description="total hours of paid work up to today, from the job dates. Full-time is 160 hours a "
                                                  "month, part-time 80 unless stated. 0 if there are no paid jobs")
     work_note: str | None = Field(description="how you worked out work_hours, one short sentence")
+    strengths: list[str] = Field(description="the 3 to 5 strongest points for a scholarship application, best first, at most 15 "
+                                             "words each. Only facts from the CV, without the person's name")
     fields: list[str] = Field(description="1 to 4 fields of study for a master's degree that this CV points to, broadest first")
     lived: list[Stay] = Field(description="countries other than the home country where the person studied or worked on site, with months")
     background: str = Field(description="150 to 250 words: skills, projects, courses, research, jobs and interests that matter when "
@@ -77,5 +79,6 @@ Only use what the CV says. If it does not say something, return null or an empty
             answer["graduation_date"] = None
     except ValueError:
         answer["graduation_date"] = None
+    answer["strengths"] = [clean(point) for point in answer["strengths"]]
     answer["background"] = clean(answer["background"])[:config.BACKGROUND_MAX_CHARS]
     return {name: value for name, value in answer.items() if value not in (None, "", [])}

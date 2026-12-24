@@ -56,6 +56,13 @@ def plain(text: str) -> str:
 ENGLISH = re.compile("|".join(map(plain, ["engl", "angl", "ingl", "engels", "tiếng anh", "영어", "英語", "英语"])))
 
 
+def says_english(quote: str | None) -> bool:
+    """Is this about the teaching language? 'Write your syllabus in English' is not."""
+    text = plain(quote or "")
+    return bool(ENGLISH.search(text) and re.search(
+        r"taught|instruct|language of|languages?:|medium|delivered|conducted|offered|english[- ](language )?(program|master|degree|track)", text))
+
+
 def find_quote(quote: str | None, pages: list[dict], url: str | None = None) -> dict | None:
     """The saved page that contains the quote, trying the page the model named first."""
     wanted = norm(quote or "")

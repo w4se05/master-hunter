@@ -108,6 +108,11 @@ class PersonalFit(BaseModel):
     gap: str | None = Field(description="the most important thing the programme expects and the profile does not show, or null")
 
 
+class ProgrammeFit(PersonalFit):
+    is_master: bool = Field(description="true if the pages describe one master's programme, or a department's master's studies")
+    english_quote: str | None = Field(description="exact words, 3 to 30 words, that say it can be studied in English, or null")
+
+
 class WorkScope(BaseModel):
     applies_to: Literal["every_applicant", "some_applicants"]
     reason: str = Field(description="one short plain sentence for the student")
@@ -272,7 +277,7 @@ Findings:
     return engine.ask(prompt, Readings)
 
 
-def personal_fit(lead: dict, pages: list[dict], about: dict) -> dict:
+def personal_fit(lead: dict, pages: list[dict], about: dict, schema: type[PersonalFit] = PersonalFit) -> dict:
     """How well the programme's content suits this person. An opinion, so it never changes the verdict."""
     person = "\n".join(f"- {key}: {about[key]}" for key in ("fields of interest", "current degree", "background"))
     fit = engine.ask(f"""Would the programme behind "{lead['name']}" suit this person? Judge only the content: what it teaches or
@@ -289,7 +294,7 @@ The person:
 points: up to 4 places where the profile and a page meet. Each quote is one unbroken piece of 4 to 30 words, copied exactly.
 Be honest. Do not flatter, and do not invent skills that the profile does not name.
 
-{wrap(pages)}""", PersonalFit).model_dump()
+{wrap(pages)}""", schema).model_dump()
     known = " ".join(map(str, about.values()))
     fit["points"] = [{**p, "url": page["url"], "official": page["official"]} for p in fit["points"]
                      if (page := find_quote(p["quote"], pages, p["source_url"])) and names_it(p["yours"], known)]

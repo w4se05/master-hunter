@@ -15,6 +15,7 @@ READ_CALLS_AT_ONCE = 4
 SEARCH_CALLS_AT_ONCE = 3
 QUERIES_PER_CALL = 3
 LEADS_PER_RANKING = 60
+PROGRAMMES_PER_SCHEME = 4  # looked at when a scholarship lets the user choose the programme
 
 # Downloads
 FETCHES_AT_ONCE = 4
@@ -44,9 +45,9 @@ DRY_ROUNDS_TO_STOP = 2
 
 # cost_usd is what the CLI reports. On a subscription it is an estimate, not a bill.
 MODES = {
-    "quick": {"label": "Quick", "angles": [1, 3, 4, 6], "queries": 12, "rounds": 1, "leads": 14,
+    "quick": {"label": "Quick", "angles": [1, 3, 4, 6], "queries": 12, "rounds": 1, "leads": 14, "schemes": 4,
               "catalogue_pages": 12, "cost_usd": 1.5, "minutes": 20},
-    "deep": {"label": "Deep", "angles": [1, 2, 3, 4, 5, 6, 7], "queries": 150, "rounds": 8, "leads": 150,
+    "deep": {"label": "Deep", "angles": [1, 2, 3, 4, 5, 6, 7], "queries": 150, "rounds": 8, "leads": 150, "schemes": 15,
              "catalogue_pages": 60, "cost_usd": 10.0, "minutes": 150},
 }
 

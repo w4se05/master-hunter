@@ -1,6 +1,6 @@
 import pytest
 
-from fullride.verify import check_claims, check_date, check_value, looks_official, numbers
+from fullride.verify import check_claims, check_date, check_value, looks_official, numbers, says_english
 
 PAGE = {"url": "https://award.example/apply", "title": "Apply", "text":
         "The Northlake Award pays full tuition.\nIt also pays NLD 1,200 per month.\n"
@@ -100,3 +100,11 @@ def test_a_field_limit_must_be_named_in_its_quote(value, quote, kept):
     ("covers part of the tuition fee", False)])
 def test_a_small_fee_must_be_small(quote, kept):
     assert bool(check_value("tuition", "small_fee", quote)) == kept
+
+
+@pytest.mark.parametrize("quote, kept", [
+    ("All programmes are taught in English", True), ("The language of the program is English.", True),
+    ("the language of instruction is entirely English", True), ("Syllabus (Please write in English)", False),
+    ("Taught in German", False), (None, False)])
+def test_english_teaching_needs_words_about_teaching(quote, kept):
+    assert says_english(quote) == kept

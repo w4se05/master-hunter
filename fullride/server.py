@@ -168,7 +168,10 @@ def show_run(run_id: int) -> dict:
 
 
 def _results(run_id: int) -> list[dict]:
-    """Best personal fit first, then the firmest verdict, then the nearest date. What you cannot enter comes last."""
+    """Best personal fit first, then the firmest verdict, then the nearest date. What you cannot enter comes last.
+
+    A scholarship that covers many programmes counts as its best programme.
+    """
     order = {"Match": 0, "Check": 1, "Later": 2, "No": 3, None: 4}
     fits = {"strong": 0, "good": 1, "open": 2, "unclear": 3, None: 3, "weak": 4}
     items = []
@@ -177,8 +180,13 @@ def _results(run_id: int) -> list[dict]:
         lead["round"] = result and _fresh(result["round"])
         lead |= {name: result and result[name] for name in ("verdict", "why", "money", "warnings", "old_intake")}
         lead["fit"] = result and result.get("fit")  # results saved by an older version have none
+        lead["programmes"] = [{key: p[key] for key in ("name", "university", "level")} for p in (result or {}).get("programmes", [])]
         items.append(lead)
-    return sorted(items, key=lambda i: (order[i["verdict"]] > 2, fits[(i["fit"] or {}).get("level")], order[i["verdict"]], (i["round"] or {}).get("deadline") or "9999", i["name"]))
+
+    def place(i: dict) -> tuple:
+        best = min(fits[f.get("level")] for f in [i["fit"] or {}, *i["programmes"]])
+        return order[i["verdict"]] > 2, best, order[i["verdict"]], (i["round"] or {}).get("deadline") or "9999", i["name"]
+    return sorted(items, key=place)
 
 
 def _fresh(r: dict | None) -> dict | None:

@@ -10,9 +10,9 @@ from . import config, db, discover, extract, net
 from .decide import Facts, decide, monthly
 from .discover import Query, same_lead, trusted
 from .profile import Profile
-from .verify import check_claims, find_quote, looks_official, norm, numbers, plain
+from .verify import check_claims, find_quote, looks_official, norm, numbers, plain, says_english
 
-STAGES = ["plan", "discover", "sites", "read", "done"]
+STAGES = ["plan", "discover", "sites", "read", "programmes", "done"]
 ANGLE_CATALOGUE = 3
 _thread: threading.Thread | None = None
 _start_lock = threading.Lock()
@@ -35,7 +35,7 @@ class Run:
         self.profile = Profile.model_validate_json(row["profile"])
         self.about = self.profile.for_search()
         self.state = {"home": {}, "waiting": [], "used": [], "rounds": 0, "dry": 0, "new_this_round": 0,
-                      "catalogues": [], "fit": {}, "costs": {}, "failures": [], "discovery_end": None,
+                      "catalogues": [], "fit": {}, "topics": [], "costs": {}, "failures": [], "discovery_end": None,
                       "usage": {"calls": 0, "failed": 0, "searches": 0, "cost_usd": 0.0}, "seconds": 0.0,
                       **db.loads(row["state"], {})}
         self.before, self.seconds_before = dict(self.state["usage"]), self.state["seconds"]
@@ -98,6 +98,8 @@ class Run:
                 self.sites()
             if self.stage == "read":
                 self.read()
+            if self.stage == "programmes":
+                self.programmes()
         except OutOfBudget as error:
             end = str(error)
             self.failure(f"Stopped early: {error}. Some leads were not checked.")
@@ -111,6 +113,7 @@ class Run:
     def plan(self) -> None:
         self.say("Planning where to look.")
         plan = discover.make_plan(self.about, today(), self.mode)
+        self.state["topics"] = plan.specialisations[:4]
         self.state["home"] = plan.home.model_dump() if self.profile.nationality else {}
         self.state["waiting"] = [q.model_dump() for q in plan.queries if q.angle in self.mode["angles"]][:self.mode["queries"]]
         self.say(f"Planned {len(self.state['waiting'])} searches over {len(self.mode['angles'])} angles.")
@@ -356,6 +359,21 @@ class Run:
                 else:
                     again.append({**now[old["id"]], "stage": "sited", "second_try": True})
             self.each(work, again, config.READ_CALLS_AT_ONCE, "Reading one scholarship")
+        self.next("programmes")
+
+    def programmes(self) -> None:
+        """Suggest programmes for scholarships that leave the choice to the user."""
+        todo = [lead for lead in self.leads("result IS NOT NULL") if "programmes" not in (result := db.loads(lead["result"]))
+                and (result.get("fit") or {}).get("level") == "open"]
+        order = {"Match": 0, "Check": 1, "Later": 2}
+        todo.sort(key=lambda lead: order[db.loads(lead["result"])["verdict"]])
+        if todo := todo[:self.mode["schemes"]]:
+            self.say(f"Looking for programmes that suit you inside {len(todo)} scholarships.")
+        try:
+            self.each(lambda lead: (self.check_budget(), suggest_programmes(self, lead)), todo, config.SEARCH_CALLS_AT_ONCE,
+                      "Looking for programmes inside a scholarship")
+        except OutOfBudget as error:
+            self.failure(f"Programmes were not looked up for every scholarship: {error}.")
         self.next("done")
 
 
@@ -474,6 +492,33 @@ def judge(run, lead: dict) -> dict | None:
     return result
 
 
+def suggest_programmes(run, lead: dict) -> None:
+    """Find programmes the user could choose with this scholarship, read their own pages, and keep the ones that fit."""
+    kept, seen = [], set()
+    for found in discover.find_programmes(lead, run.state["topics"] or run.profile.fields, today())[:config.PROGRAMMES_PER_SCHEME]:
+        if not looks_official(found.url, found.university) or net.same_page(found.url) in seen:
+            continue
+        seen.add(net.same_page(found.url))
+        pages = []
+        try:
+            pages.append(net.fetch(found.url))
+            if link := net.best_link(pages, {net.same_page(found.url), net.same_page(pages[0].url)}, wanted=net.CONTENT):
+                pages.append(net.fetch(link.url))
+        except net.FetchError:
+            if not pages:
+                continue
+        pages = [{"url": p.url, "title": p.title, "text": p.text, "official": True} for p in pages]
+        fit = extract.personal_fit({"name": f"{found.name}, {found.university}"}, pages, run.profile.for_search(), extract.ProgrammeFit)
+        if fit.pop("is_master") and fit["level"] in ("strong", "good"):
+            page = find_quote(fit["english_quote"], pages) if says_english(fit["english_quote"]) else None
+            english = page and {"quote": fit["english_quote"], "url": page["url"], "official": True}
+            kept.append({**fit, "name": found.name, "university": found.university, "url": pages[0]["url"], "english": english})
+    kept.sort(key=lambda p: (p["level"] != "strong", not p["english"]))
+    result = db.loads(db.row("SELECT result FROM leads WHERE id = ?", lead["id"])["result"])
+    db.execute("UPDATE leads SET result = ? WHERE id = ?", db.dumps({**result, "programmes": kept}), lead["id"])
+    run.say(f"{lead['name']}: " + ("; ".join(f"{p['name']} ({p['university']})" for p in kept) or "no fitting programme found") + ".")
+
+
 def tidy_countries(text: str | None) -> str:
     """'Chile (host: X); others not shown' becomes 'Chile'."""
     parts = re.split(r"[,;/&]|\band\b|\bor\b", re.sub(r"\([^)]*\)?", " ", text or ""))
@@ -590,7 +635,10 @@ def recheck(lead_id: int) -> str | None:
     try:
         if not download(lead):
             return f"Couldn't read the page: {lead['error']} The earlier result is kept."
-        return None if judge(helper, lead) else lead["error"]
+        result = judge(helper, lead)
+        if result and (result["fit"] or {}).get("level") == "open":
+            suggest_programmes(helper, lead)
+        return None if result else lead["error"]
     except engine.AskError as error:
         return f"{error} The earlier result is kept."
 
