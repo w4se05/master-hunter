@@ -684,7 +684,7 @@ def _next_step(result: dict, rules: list[Rule], profile: Profile) -> str:
     if gap := next((u for u in unknown.values() if u.note.startswith("Add your") or "to your profile" in u.note), None):
         return f"{gap.label}: {gap.note}"
     if other := next((u for u in unknown.values() if u.id != "round" and not u.note.startswith(NO_LIST)), None):
-        return f"Open the official page and look for: {other.label.lower()}. {other.note}"
+        return f"Open the official page and look for: {other.label[0].lower() + other.label[1:]}. {other.note}"
     if any(u.note.startswith(NO_LIST) for u in unknown.values()):
         return "Open the official page and read the full list of requirements. We could not find it."
     if r and r["projected"]:

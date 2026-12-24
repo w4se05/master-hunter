@@ -224,6 +224,7 @@ textarea { min-height: 6rem; resize: vertical; line-height: 1.55; display: block
 .kept h2 { margin: 0; font-size: 1.1875rem; }
 .kept .date { font: 650 1.1875rem/1.3 var(--display); font-variant-numeric: tabular-nums; }
 .kept .pair { margin: .9rem 0 1.1rem; }
+.kept > div > .field + .field { margin-top: 1.1rem; }
 
 .empty { max-width: 34rem; padding: 2.5rem 0; }
 .empty .button { margin-top: 1rem; }

@@ -381,7 +381,7 @@ async function trackedScreen() {
             field("Status", h("select", { name: "status" }, statuses.map((s) => h("option", { value: s, selected: s === item.status }, s)))),
             field("Date", h("input", { type: "date", name: "date", value: item.date ?? "" }))),
           field("Next action", h("input", { name: "next_action", maxlength: 300, value: item.next_action })),
-          h("div", { class: "row" }), field("Notes", h("textarea", { name: "notes", rows: 2, maxlength: 5000, value: item.notes })),
+          field("Notes", h("textarea", { name: "notes", rows: 2, maxlength: 5000, value: item.notes })),
           h("div", { class: "row" }, h("button", { onclick: act(async () => {
             const data = Object.fromEntries(new FormData(form));
             await api(address, "PUT", { ...data, date: data.date || null });
