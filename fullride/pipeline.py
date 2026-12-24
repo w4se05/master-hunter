@@ -38,7 +38,7 @@ class Run:
                       "catalogues": [], "fit": {}, "topics": [], "costs": {}, "failures": [], "discovery_end": None,
                       "usage": {"calls": 0, "failed": 0, "searches": 0, "cost_usd": 0.0}, "seconds": 0.0,
                       **db.loads(row["state"], {})}
-        self.before, self.seconds_before = dict(self.state["usage"]), self.state["seconds"]
+        self.before, self.seconds_before = {"tokens": 0, **self.state["usage"]}, self.state["seconds"]
         self.began, self.lock = time.monotonic(), threading.RLock()
 
     # ----- saving and reporting -----
@@ -64,7 +64,7 @@ class Run:
         if engine.stopping.is_set():
             raise engine.AskError("stopped")
         self.save()
-        if self.state["usage"]["cost_usd"] >= self.mode["cost_usd"] * share:
+        if any(self.state["usage"][unit] >= self.mode[unit] * share for unit in ("cost_usd", "tokens")):
             raise OutOfBudget("the usage cap for this mode was reached")
         if self.state["seconds"] >= self.mode["minutes"] * 60 * share:
             raise OutOfBudget("the time cap for this mode was reached")
@@ -624,7 +624,7 @@ def recheck(lead_id: int) -> str | None:
     """Read one scholarship again, with today's profile. Returns an error message or None."""
     lead = db.row("SELECT * FROM leads WHERE id = ?", lead_id)
     if not engine.online():
-        return engine.MESSAGES["offline"]
+        return engine.message("offline")
     engine.reset()
     row = db.row("SELECT * FROM runs WHERE id = ?", lead["run_id"])
     helper = Run(row["id"])

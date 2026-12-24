@@ -20,6 +20,8 @@ function link(url, text) { // only http and https addresses become links
     : h("span", {}, text ?? url ?? "");
 }
 
+let ai = { name: "Claude", claude: true, problem: null }; // who receives the text; every /state answer says so
+
 async function api(path, method = "GET", body) {
   let reply;
   try {
@@ -34,6 +36,7 @@ async function api(path, method = "GET", body) {
     error.fields = Array.isArray(data.detail) ? data.detail : [];
     throw error;
   }
+  if (path === "/state") ai = data.ai;
   return data;
 }
 
@@ -104,11 +107,10 @@ const describe = (p) => facts([
   ["Leaving out", (p.excluded_countries ?? []).join(", ")]]);
 
 async function searchScreen() {
-  const { profile, modes, angles, engine, runs } = await api("/state");
+  const { profile, modes, angles, runs } = await api("/state");
   const last = runs[0], view = h("div", {});
   if (last?.status === "running") return [path(2), progress(last)];
-  const alarm = !engine && notice("bad", h("p", {}, "Claude Code is not installed, so searching cannot work yet. Install it from ",
-    link("https://claude.com/claude-code", "claude.com/claude-code"), ", run ", h("code", {}, "claude"), " once to log in, then reload."));
+  const alarm = ai.problem && notice("bad", h("p", {}, h("b", {}, "Searching cannot work yet. "), ai.problem));
   const analysed = (found) => {
     view.replaceChildren(...analysis(found, profile, modes, angles));
     document.title = "What your CV says · Fullride";
@@ -151,7 +153,7 @@ function searchForm(modes, angles, before = async () => {}) {
   const options = Object.entries(modes).map(([id, m]) => h("label", { class: "mode" },
     h("input", { type: "radio", name: "mode", value: id, checked: id === "quick" }), h("b", {}, m.label),
     h("span", {}, m.angles.length === all ? "Looks everywhere, until little new turns up." : "A first look, not the full picture."),
-    h("span", {}, `Reads up to ${m.leads} scholarships. At most ${m.minutes} minutes and $${m.cost_usd.toFixed(2)} of usage.`)));
+    h("span", {}, `Reads up to ${m.leads} scholarships. At most ${m.minutes} minutes and ${ai.claude ? `$${m.cost_usd.toFixed(2)} of usage` : `${m.tokens / 1e6} million tokens`}.`)));
   const form = h("form", { onsubmit: (e) => e.preventDefault() },
     h("fieldset", {}, h("legend", {}, "How far should it look?"), h("div", { class: "modes" }, options)),
     h("div", { class: "row" }, h("button", { class: "go big", type: "submit", onclick: act(async () => {
@@ -160,7 +162,8 @@ function searchForm(modes, angles, before = async () => {}) {
       await route();
       window.scrollTo(0, 0);
     }) }, "Find my scholarships")),
-    h("p", { class: "small quiet" }, "The dollar figure is Claude Code's own estimate. With a Claude plan it counts towards your plan's limits and is not a separate bill."));
+    h("p", { class: "small quiet" }, ai.claude ? "The dollar figure is Claude Code's own estimate. With a Claude plan it counts towards your plan's limits and is not a separate bill."
+      : `This search uses ${ai.name}. If that service charges per token, it costs money, so check its prices first.`));
   return form;
 }
 
@@ -292,7 +295,7 @@ function coverageBlock(c) {
     ["Catalogues", c.catalogues.length ? h("ul", { class: "dots" }, c.catalogues.map((k) => h("li", {}, link(k.url, k.name),
       `: ${plural(k.pages, "page")}, ${plural(k.picked, "programme")} kept, ${k.end ?? "not finished"}`))) : "None found"],
     ["Usage", `${plural(c.usage.calls ?? 0, "AI call")} (${c.usage.failed ?? 0} failed), ${plural(c.usage.searches ?? 0, "web search", "web searches")}, `
-      + `about $${(c.usage.cost_usd ?? 0).toFixed(2)}, ${c.minutes} minutes`],
+      + `${c.usage.tokens ? `${c.usage.tokens.toLocaleString("en-GB")} tokens` : `about $${(c.usage.cost_usd ?? 0).toFixed(2)}`}, ${c.minutes} minutes`],
     ["Angles", h("ul", { class: "dots" }, c.angles.map((a) => h("li", {}, `${a.name}: ${plural(a.leads, "lead")}`)), c.angles_skipped.map((a) => h("li", {}, `${a}: not searched in this mode`)))],
     ["Queries", c.queries.length > 0 && h("ul", { class: "dots" }, c.queries.map((q) => h("li", {}, q)))]])),
   c.failures.length > 0 && shut(`Problems (${c.failures.length})`, h("ul", { class: "dots" }, c.failures.map((f) => h("li", {}, f))))];
@@ -411,7 +414,7 @@ function cvBox(done, slim = false) {
     b.textContent = "Analysing, about half a minute…";
     try { done(await api("/cv/read", "POST", { text: text.value })); } finally { b.textContent = "Analyse my CV"; }
   }) }, "Analyse my CV");
-  const sheet = h("details", { class: "sheet" }, summary, h("p", { class: "small quiet" }, "Claude sees exactly this text. Email, phone, links, birth date and a name on the first line are taken out. ",
+  const sheet = h("details", { class: "sheet" }, summary, h("p", { class: "small quiet" }, `${ai.name} gets exactly this text. `, "Email, phone, links, birth date and a name on the first line are taken out. ",
     "Delete anything else you do not want to send."), text, h("div", { class: "row" }, go));
   const read = async (file) => {
     if (!file) return;
@@ -457,7 +460,7 @@ function profileForm(p) {
     part("Needed", "A search cannot start without these two.", pair(text("graduation_date", "Expected graduation date", null, { type: "date", required: true }),
       list("fields", "Fields of interest", "Separate with commas", { required: true }))),
     part("What you bring", "Every programme is compared with this, so say what you want to do next.", field("Background",
-      h("textarea", { name: "background", rows: 9, maxlength: 4000, value: p.background ?? "" }), "Skills, projects, courses and interests. Sent to Claude during a search")),
+      h("textarea", { name: "background", rows: 9, maxlength: 4000, value: p.background ?? "" }), `Skills, projects, courses and interests. Sent to ${ai.name} during a search`)),
     part("Studies", "Leave a field empty if you are not sure. Results then say which one would settle an open question.",
       pair(text("degree", "Degree"), text("university", "University", "Not sent during a search"), text("degree_country", "Country where the degree is issued"),
         number("grade", "Grade"), number("grade_scale", "Best possible grade", "For example 4 or 10"), number("class_rank_percent", "Class rank", "Top how many percent, for example 10"),

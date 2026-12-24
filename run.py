@@ -1,7 +1,6 @@
 """Start Fullride with `python run.py`. The first start creates .venv and installs what the app needs."""
 import importlib.util
 import os
-import shutil
 import subprocess
 import sys
 import threading
@@ -35,9 +34,9 @@ def main() -> int:
         print("On Windows this usually means the folder path is too long. Move Fullride somewhere shorter, "
               "such as C:\\Fullride, delete its .venv folder and run this again.")
         return 1
-    if not shutil.which("claude"):
-        print("Note: Claude Code was not found. The app will open, but searching needs it: "
-              "https://claude.com/claude-code")
+    from fullride import ask
+    if problem := ask.problem():
+        print("Note: the app will open, but it cannot search yet.", problem)
     return serve()
 
 

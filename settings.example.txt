@@ -1,0 +1,14 @@
+# Only needed if you do NOT use Claude Code.
+# 1. Make a copy of this file and name the copy: settings.txt
+# 2. Fill in the values after the = signs and save.
+# 3. Start Fullride again.
+# Keep settings.txt private. It holds your keys, and git ignores it.
+
+# The AI. Its web address, the exact model name and your key.
+FULLRIDE_AI_URL=
+FULLRIDE_AI_MODEL=
+FULLRIDE_AI_KEY=
+
+# The web search. Fill in ONE of these: a Tavily key, or the address of a SearXNG server.
+FULLRIDE_SEARCH_KEY=
+FULLRIDE_SEARCH_URL=

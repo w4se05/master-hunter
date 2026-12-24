@@ -16,6 +16,15 @@ appear only in `evals/`.
 - **Windows `.cmd` installs** of the CLI are started through their `node` script, so no shell is involved. This path
   is written but was not tested: the test machine has the `.exe`.
 
+- **One extra connection instead of a plugin for every AI.** Many services and local programs accept the OpenAI chat format.
+  The schema goes in the request and in the prompt, because not every service knows the request field. The answer is
+  validated either way.
+- **Fullride runs the web search for other AIs.** Each company does web search differently and local models have none. The
+  AI writes the search words, Fullride searches, and the AI gets the results as text. The CV background is not part of it.
+- **Other AIs have a token cap instead of a dollar cap,** because they do not report a price. The two caps are estimates.
+- **Keys live in `settings.txt`,** which git ignores, or in environment variables. A key is never sent over plain http,
+  except to this computer.
+
 ## CV and personal fit
 
 - **The CV is the first step.** The start page goes from CV to analysis to search. The form stays for corrections, or for no CV.

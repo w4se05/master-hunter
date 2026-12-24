@@ -6,3 +6,4 @@ __pycache__/
 *.db
 *.db-*
 evals/last_run/
+settings.txt

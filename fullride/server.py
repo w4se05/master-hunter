@@ -3,7 +3,6 @@ import asyncio
 import datetime as dt
 import json
 import secrets
-import shutil
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -61,7 +60,7 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 def state() -> dict:
     saved = profile.load()
     return {"profile": saved and saved.model_dump(mode="json"), "modes": config.MODES, "angles": config.ANGLES,
-            "engine": bool(shutil.which("claude")), "today": dt.date.today().isoformat(),
+            "ai": {"name": ask.name(), "claude": not config.AI_URL, "problem": ask.problem()}, "today": dt.date.today().isoformat(),
             "runs": db.rows("SELECT id, mode, started, finished, status, stop_reason FROM runs ORDER BY id DESC LIMIT 20")}
 
 
