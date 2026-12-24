@@ -30,8 +30,8 @@ appear only in `evals/`.
 - **The CV is the first step.** The start page goes from CV to analysis to search. The form stays for corrections, or for no CV.
 - **The CV only fills in the form.** The analysis is shown first, and nothing is saved until the user starts the search. A grade or score that is not in the CV text is
   dropped. Work hours are estimated from job dates, and the form says so.
-- **The user sees the text before it is sent.** Removing personal details automatically is best effort: a name that is not on
-  the first line stays in. PDF and plain text only; Word files and scans get a clear message.
+- **The user sees the text before it is sent.** Removing personal details automatically is best effort: the name is
+  looked for in the top lines only, and addresses and referees only by their label. PDF and plain text only; Word files and scans get a clear message.
 - **Fit and verdict are separate.** The verdict is worked out by Python from quotes. The fit is the AI's opinion of the
   content. Each reason needs a real quote from the page and words that are in the profile, or it is dropped. "Strong" needs two.
 - **Results are sorted by fit, then verdict, then date.** What the user cannot enter always comes last.
